@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from porto_sdk import PortoClient, PortoConfig
@@ -32,6 +34,7 @@ def test_service_prices_loaded_for_deutschepost():
         verify_checksums=False,
         strict_mode=False,
     )
+    loader.provider_date = date(2026, 12, 31)
     assert loader.get_service_price("einschreiben") is None
     assert loader.get_service_price("einschreiben", "domestic") == 265
     assert loader.get_service_price("einschreiben", "world") == 370
@@ -50,6 +53,7 @@ def test_resolver_reads_catalog_einschreiben_by_zone():
         )
     )
     resolver = bound_provider(client)._resolver
+    resolver.data_loader.provider_date = date(2026, 12, 31)
     assert resolver.get_service_price("einschreiben") is None
     assert resolver.get_service_price("einschreiben", "domestic") == 265
     assert resolver.get_service_price("einschreiben", "world") == 370

@@ -7,6 +7,7 @@
 - `as_of` on `resolve`, `price`, `options`, `estimate`, and `products` is one aware instant; the provider zone turns it into the provider date.
 - `products()` lists live catalog rows. `ProductOption.format` and dated `max_weight` follow the format period. `envelopes.match` is public.
 - Public `resolve` accepts `dimensions`, so format fit and the Swiss thickness rule see the pack.
+- Heavy `mark_order` skips a catalog product that is not live on the provider date. Dated quote and service-price unit tests pin 2026-12-31.
 
 ### Changed
 

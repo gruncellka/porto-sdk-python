@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from porto_sdk.errors import PortoError, PortoErrorCode
 from porto_sdk.execution import PortoMarkRequest
 from porto_sdk.services.resolution.quote import compose_quote
 from tests.support.bound_provider import bound_provider
+
+AS_OF = datetime(2026, 12, 31, 12, tzinfo=UTC)
 
 
 @pytest.mark.offline
@@ -19,6 +23,7 @@ def test_resolve_amount_includes_bound_service_and_matches_price(client) -> None
         envelope_id="DL",
         services=["registered"],
         service_ids=["einschreiben"],
+        as_of=AS_OF,
     )
     assert porto.product.id == "standardbrief"
     product = next(row for row in porto.components if row.kind == "product")
@@ -34,6 +39,7 @@ def test_resolve_amount_includes_bound_service_and_matches_price(client) -> None
         envelope_id="DL",
         services=["registered"],
         service_ids=["einschreiben"],
+        as_of=AS_OF,
     )
     assert pricing.amount == porto.amount
     assert pricing.currency == porto.currency
@@ -52,6 +58,7 @@ async def test_prepare_value_equals_porto_amount(client) -> None:
         envelope_id="DL",
         services=["registered"],
         service_ids=["einschreiben"],
+        as_of=AS_OF,
     )
     prepared = await bound._prepare(PortoMarkRequest(porto=porto))
     assert prepared.request.value == porto.amount
@@ -69,6 +76,7 @@ def test_missing_bound_service_price_fails_closed(client, monkeypatch) -> None:
             envelope_id="DL",
             services=["registered"],
             service_ids=["einschreiben"],
+            as_of=AS_OF,
         )
     assert exc.value.code == PortoErrorCode.PORTO_PRICE_NOT_FOUND
     assert exc.value.details["service_id"] == "einschreiben"
@@ -80,6 +88,7 @@ def test_missing_bound_service_price_fails_closed(client, monkeypatch) -> None:
             envelope_id="DL",
             services=["registered"],
             service_ids=["einschreiben"],
+            as_of=AS_OF,
         )
     assert price_exc.value.code == PortoErrorCode.PORTO_PRICE_NOT_FOUND
 
@@ -94,6 +103,7 @@ def test_explicit_zero_service_price_is_a_component(client, monkeypatch) -> None
         envelope_id="DL",
         services=["registered"],
         service_ids=["einschreiben"],
+        as_of=AS_OF,
     )
     service = next(row for row in porto.components if row.id == "einschreiben")
     assert service.amount == 0
