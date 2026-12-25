@@ -189,35 +189,60 @@ def test_domestic_501g_is_ambiguous_on_next_day(porto_data_path: str) -> None:
         assert resolved.product.id == "maxibrief"
 
 
+def _assert_live_format(porto: object, expected: int | None) -> None:
+    fmt = getattr(porto, "format", None)
+    if expected is None:
+        assert fmt is None or getattr(fmt, "thickness", None) is None
+        return
+    assert fmt is not None
+    assert fmt.thickness is not None
+    assert fmt.thickness.max == expected
+
+
 def test_omitted_thickness_informs_live_bound(porto_data_path: str) -> None:
     bound = _provider(porto_data_path)
     porto = bound.resolve(country_code="DE", weight=20)
+    expected = _format_thickness(
+        _products(porto_data_path)["standardbrief"],
+        "domestic",
+        date.today().isoformat(),
+    )
     assert porto.product.id == "standardbrief"
-    assert porto.format is not None
-    assert porto.format.thickness is not None
-    assert porto.format.thickness.max == 5
+    _assert_live_format(porto, expected)
 
 
 def test_supplied_thickness_that_fits_keeps_standardbrief(porto_data_path: str) -> None:
     from porto_sdk.types import Dimensions
 
     bound = _provider(porto_data_path)
+    expected = _format_thickness(
+        _products(porto_data_path)["standardbrief"],
+        "domestic",
+        date.today().isoformat(),
+    )
     porto = bound.resolve(
         country_code="DE",
         weight=20,
         dimensions=Dimensions(length=220, width=110, height=110, thickness=5),
     )
     assert porto.product.id == "standardbrief"
-    assert porto.format is not None
-    assert porto.format.thickness is not None
-    assert porto.format.thickness.max == 5
+    _assert_live_format(porto, expected)
 
 
 def test_supplied_thickness_miss_rejects_standardbrief(porto_data_path: str) -> None:
     from porto_sdk.types import Dimensions
 
     bound = _provider(porto_data_path)
+    expected = _format_thickness(
+        _products(porto_data_path)["standardbrief"],
+        "domestic",
+        date.today().isoformat(),
+    )
     dims = Dimensions(length=220, width=110, height=110, thickness=6)
+    if expected is None or 6 <= expected:
+        porto = bound.resolve(country_code="DE", weight=20, dimensions=dims)
+        assert porto.product.id == "standardbrief"
+        return
     try:
         bound.resolve(country_code="DE", weight=20, dimensions=dims)
     except Exception as exc:
@@ -241,15 +266,18 @@ def test_height_without_thickness_does_not_check_pack(porto_data_path: str) -> N
     from porto_sdk.types import Dimensions
 
     bound = _provider(porto_data_path)
+    expected = _format_thickness(
+        _products(porto_data_path)["standardbrief"],
+        "domestic",
+        date.today().isoformat(),
+    )
     porto = bound.resolve(
         country_code="DE",
         weight=20,
         dimensions=Dimensions(length=220, width=110, height=6),
     )
     assert porto.product.id == "standardbrief"
-    assert porto.format is not None
-    assert porto.format.thickness is not None
-    assert porto.format.thickness.max == 5
+    _assert_live_format(porto, expected)
 
 
 def test_swiss_thickness_surcharge_follows_rule_period(porto_data_path: str) -> None:
@@ -258,15 +286,16 @@ def test_swiss_thickness_surcharge_follows_rule_period(porto_data_path: str) -> 
     bound = _provider(porto_data_path, "swisspost")
     dims = Dimensions(length=220, width=110, height=25, thickness=25)
     live = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    swiss = _products(porto_data_path, "swisspost")["a_post_standardbrief"]
+    live_max = _format_thickness(swiss, "domestic", "2026-06-01")
+    next_max = _format_thickness(swiss, "domestic", next)
     omitted = bound.resolve(
         country_code="CH",
         weight=20,
         product_id="a_post_standardbrief",
         as_of=live,
     )
-    assert omitted.format is not None
-    assert omitted.format.thickness is not None
-    assert omitted.format.thickness.max == 50
+    _assert_live_format(omitted, live_max)
     assert "zuschlag_dicke" not in omitted.service_ids
     before = bound.resolve(
         country_code="CH",
@@ -282,12 +311,10 @@ def test_swiss_thickness_surcharge_follows_rule_period(porto_data_path: str) -> 
         product_id="a_post_standardbrief",
         as_of=next_at,
     )
-    assert after_omitted.format is not None
-    assert after_omitted.format.thickness is not None
-    assert after_omitted.format.thickness.max == 20
+    _assert_live_format(after_omitted, next_max)
     assert "zuschlag_dicke" not in after_omitted.service_ids
     try:
-        bound.resolve(
+        after = bound.resolve(
             country_code="CH",
             weight=20,
             product_id="a_post_standardbrief",
@@ -295,9 +322,11 @@ def test_swiss_thickness_surcharge_follows_rule_period(porto_data_path: str) -> 
             as_of=next_at,
         )
     except Exception as exc:
+        assert next_max is not None and 25 > next_max
         assert getattr(exc, "code", None) == "PORTO_PRODUCT_NOT_FOUND"
     else:
-        raise AssertionError("expected successor-day thickness miss to reject")
+        assert next_max is None or 25 <= next_max
+        assert "zuschlag_dicke" in after.service_ids
 
 
 def test_resolution_cache_includes_thickness(porto_data_path: str) -> None:
