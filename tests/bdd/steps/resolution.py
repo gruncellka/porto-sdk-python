@@ -166,14 +166,6 @@ def verify_resolved_service_id_absent(service_id, context):
     assert service_id not in context["resolved"].service_ids
 
 
-@then(parsers.parse("the resolved Porto should have format thickness max {maximum:d}"))
-def verify_resolved_format_thickness(maximum, context):
-    fmt = context["resolved"].format
-    assert fmt is not None
-    assert fmt.thickness is not None
-    assert fmt.thickness.max == maximum
-
-
 @then(parsers.parse('the resolved Porto should include feature kind "{feature_kind}"'))
 def verify_resolved_feature_kind(feature_kind, context):
     kinds = {getattr(row, "kind", None) for row in context["resolved"].features}

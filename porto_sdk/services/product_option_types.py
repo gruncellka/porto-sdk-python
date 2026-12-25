@@ -29,15 +29,6 @@ class ServiceOption(BaseModel):
     feature_kinds: list[FeatureKind] = Field(default_factory=list)
 
 
-class FormatBound(BaseModel):
-    min: int | None = None
-    max: int | None = None
-
-
-class FormatLimit(BaseModel):
-    thickness: FormatBound | None = None
-
-
 class ProductOption(BaseModel):
     id: str
     provider_id: str
@@ -47,7 +38,6 @@ class ProductOption(BaseModel):
     currency: str
     allowed_envelope_ids: list[str] = Field(default_factory=list)
     max_weight: int | None = None
-    format: FormatLimit | None = None
     indemnity: ProductIndemnityOption | None = None
     amount: int | None = None
     delivery_hint: DeliveryHint | None = None

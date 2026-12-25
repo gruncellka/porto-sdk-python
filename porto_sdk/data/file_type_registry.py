@@ -43,7 +43,6 @@ class FileTypeRegistry:
             "providers": loader._providers_loader.load,
             "markets": loader._markets_loader.load,
             "jurisdictions": loader._jurisdictions_loader.load,
-            "provider_rules": loader._rules_loader.load,
         }
 
     def dispatch(self, file_type: str, data: dict[str, Any]) -> _DispatchResult:

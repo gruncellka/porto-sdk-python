@@ -124,28 +124,6 @@ def catalog_products_exclude(product_id, context):
     assert _catalog_by_id(context, product_id) is None
 
 
-@then(
-    parsers.parse(
-        'catalog product "{product_id}" should have format thickness max {maximum:d}'
-    )
-)
-def catalog_product_format_thickness(product_id, maximum, context):
-    row = _catalog_by_id(context, product_id)
-    assert row is not None
-    assert row.format is not None
-    assert row.format.thickness is not None
-    assert row.format.thickness.max == maximum
-
-
 @when(parsers.parse('I match envelope "{envelope_id}" to product "{product_id}"'))
 def match_envelope(envelope_id, product_id, context):
     context["match"] = context["client"].envelopes.match(envelope_id, product_id)
-
-
-@given(parsers.parse("the letter thickness is {thickness:d} mm"))
-def letter_thickness(thickness, context):
-    from porto_sdk.types import Dimensions
-
-    context["dimensions"] = Dimensions(
-        length=220, width=110, height=thickness, thickness=thickness
-    )

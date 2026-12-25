@@ -56,7 +56,6 @@ class LetterValidationService:
         self,
         length: int,
         width: int,
-        thickness: int | None = None,
     ) -> list:
         matching = []
         products = self.resolver.list_products()
@@ -65,12 +64,7 @@ class LetterValidationService:
             size = dim.get("size", {})
             d_len = size.get("width", 0)
             d_width = size.get("height", 0)
-            d_thick = size.get("thickness", 0)
-            if (
-                length <= d_len
-                and width <= d_width
-                and (thickness is None or thickness <= d_thick)
-            ):
+            if length <= d_len and width <= d_width:
                 dim_id = dim.get("id")
                 for p in products:
                     if dim_id in getattr(p, "envelope_ids", []):
@@ -105,7 +99,6 @@ class LetterValidationService:
         dimension_products = self._find_products_by_dimensions(
             dimensions.length,
             dimensions.width,
-            dimensions.thickness,
         )
         weight_products = self._find_products_by_weight(weight)
         dim_ids = {p.id for p in dimension_products}

@@ -42,17 +42,12 @@ class PortoCatalog:
                 entity_id=product_id,
             )
             raise AssertionError("unreachable")
-        from .format import pick_format
-
-        on = self._loader.price_date()
-        period = pick_format(product, zone_id, on) if zone_id else None
         max_weight = self._live_max_weight(product, zone_id)
         return {
             "product_id": product.id,
             "allowed_envelope_ids": list(product.envelope_ids),
             "min_weight": 0,
             "max_weight": max_weight,
-            "format": period,
         }
 
     def _live_max_weight(self, product: PortoProduct, zone_id: str | None) -> int | None:

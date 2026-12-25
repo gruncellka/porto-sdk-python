@@ -9,13 +9,10 @@ from ..catalog_time import contains
 from .porto_resolver import PortoResolver
 from .product_option_types import (
     Estimate,
-    FormatBound,
-    FormatLimit,
     ProductIndemnityOption,
     ProductOption,
 )
 from .resolution.delivery_resolver import DeliveryHint
-from .resolution.format import fits_format, pick_format
 
 
 def _as_delivery_hint(hint: Any) -> DeliveryHint | None:
@@ -103,9 +100,6 @@ def _list_product_options(
             continue
         if not contains(resolver.data_loader.provider_date, product.effective_from, product.effective_to):
             continue
-        period = pick_format(product, zone.id, resolver.data_loader.price_date())
-        if not fits_format(period, weight=weight):
-            continue
 
         pricing = resolver.get_price_by_product_zone_weight_tier(
             product.id, zone.id, weight_tier_id
@@ -124,7 +118,6 @@ def _list_product_options(
                 mark_type=product.mark_type,
                 tracking=product.tracking,
                 max_weight=int(max_weight) if max_weight is not None else None,
-                format=_public_format(period),
                 indemnity=_indemnity_from_facts(facts.get("indemnity")),
                 amount=int(pricing.price) if pricing is not None else None,
                 currency=_quote_currency(resolver, pricing),
@@ -161,7 +154,6 @@ def _list_provider_products(
         if zone is not None and zone.id not in product.zones:
             continue
         constraints = resolver.get_product_constraints(product.id, zone.id if zone else None)
-        period = pick_format(product, zone.id, on) if zone else None
         rows.append(
             ProductOption(
                 id=product.id,
@@ -175,7 +167,6 @@ def _list_provider_products(
                     if constraints.get("max_weight") is not None
                     else None
                 ),
-                format=_public_format(period),
                 currency=_provider_currency(resolver),
                 services=(
                     resolver.list_service_options_for_product_zone(product.id, zone.id)
@@ -185,20 +176,6 @@ def _list_provider_products(
             )
         )
     return rows
-
-
-def _public_format(period: Any) -> FormatLimit | None:
-    if period is None:
-        return None
-    return FormatLimit(
-        thickness=_public_bound(period.thickness),
-    )
-
-
-def _public_bound(bound: Any) -> FormatBound | None:
-    if bound is None:
-        return None
-    return FormatBound(min=bound.min, max=bound.max)
 
 
 def estimate_for_product(
@@ -253,13 +230,6 @@ def _estimate_for_product(
             status_code=422,
             retryable=False,
         )
-    from .resolution.format import pick_format, reject_outside_format
-
-    reject_outside_format(
-        pick_format(product, zone.id, resolver.data_loader.price_date()),
-        product_id=product.id,
-        weight=weight,
-    )
 
     pricing = resolver.get_price_by_product_zone_weight_tier(product.id, zone.id, weight_tier_id)
     if pricing is None:

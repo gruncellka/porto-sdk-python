@@ -5,9 +5,9 @@
 ### Added
 
 - `as_of` on `resolve`, `price`, `options`, `estimate`, and `products` is one aware instant; the provider zone turns it into the provider date.
-- `products()` lists live catalog rows. `ProductOption.format` carries dated pack thickness. `max_weight` follows live priced graph tiers. `envelopes.match` is public.
-- Public `resolve` accepts `dimensions`, so format fit and the Swiss thickness rule see the pack.
-- `Porto.format` carries the live pack thickness. Thickness is optional: omit it and resolve still succeeds; supply it and a miss is rejected. Face `height` is not thickness.
+- `products()` lists live catalog rows. `max_weight` follows live priced graph tiers. `envelopes.match` is public.
+- Public `resolve` accepts `dimensions`. Resolve ignores pack thickness. `ProductOption.format` and `Porto.format` are gone.
+- Unused `rules.json` loader helpers leave with the Swiss thickness surcharge.
 - Heavy `mark_order` skips a catalog product that is not live on the provider date. Dated quote and service-price unit tests pin 2026-12-31.
 
 ### Changed

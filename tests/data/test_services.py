@@ -15,8 +15,8 @@ def test_services_loader_keeps_optional_dates() -> None:
             "services": [
                 {"id": "einschreiben", "kind": "registered"},
                 {
-                    "id": "zuschlag_dicke",
-                    "kind": "thickness",
+                    "id": "einschreiben_einwurf",
+                    "kind": "registered",
                     "effective_from": start,
                     "effective_to": next,
                     "product_ids": ["standardbrief"],
@@ -28,7 +28,7 @@ def test_services_loader_keeps_optional_dates() -> None:
     rows = loader.get_data()
     assert len(rows) == 2
     plain = loader.get_service("einschreiben")
-    dated = loader.get_service("zuschlag_dicke")
+    dated = loader.get_service("einschreiben_einwurf")
     assert plain is not None and plain.effective_from is None
     assert dated is not None
     assert dated.effective_from == start
@@ -36,6 +36,6 @@ def test_services_loader_keeps_optional_dates() -> None:
     assert loader.get_service("missing") is None
     assert {row.id for row in loader.get_services_for_product("standardbrief")} == {
         "einschreiben",
-        "zuschlag_dicke",
+        "einschreiben_einwurf",
     }
     assert {row.id for row in loader.get_services_for_zone("world")} == {"einschreiben"}

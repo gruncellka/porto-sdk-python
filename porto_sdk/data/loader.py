@@ -30,7 +30,6 @@ from .entities.prices import PortoPricing, PricesLoader
 from .entities.products import PortoProduct, ProductsLoader
 from .entities.providers_registry import PortoProvider, ProvidersLoader
 from .entities.restrictions import PostageRestriction, RestrictionsLoader
-from .entities.rules import RulesLoader
 from .entities.services import Service, ServicesLoader
 from .entities.weight_tiers import PortoWeightTier, WeightTiersLoader
 from .entities.zones import PortoZone, ZonesLoader
@@ -97,7 +96,6 @@ class PortoDataLoader:
         self._providers_loader = ProvidersLoader(data_path_obj, checksum_map)
         self._markets_loader = MarketsLoader(data_path_obj, checksum_map)
         self._jurisdictions_loader = JurisdictionsLoader(data_path_obj, checksum_map)
-        self._rules_loader = RulesLoader(data_path_obj, checksum_map)
         self._file_type_registry = FileTypeRegistry(self)
         self.resolution_index: ResolutionIndex | None = None
 
@@ -145,7 +143,6 @@ class PortoDataLoader:
                 f"providers/{self.provider_id}/marks.json",
                 f"providers/{self.provider_id}/features.json",
                 f"providers/{self.provider_id}/services.json",
-                f"providers/{self.provider_id}/rules.json",
             ]
             for relative_path in relaxed_files:
                 file_name = relative_path.split("/")[-1]
@@ -404,9 +401,6 @@ class PortoDataLoader:
     def get_service(self, service_id: str) -> Service | None:
         """Get a service by id, or None if unknown."""
         return self._services_loader.get_service(service_id)
-
-    def get_rules(self) -> list[dict[str, Any]]:
-        return self._rules_loader.get_rules()
 
     def get_all_features(self) -> list[Feature]:
         """Get all features for the current provider"""
