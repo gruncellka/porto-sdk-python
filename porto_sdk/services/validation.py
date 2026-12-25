@@ -56,7 +56,6 @@ class LetterValidationService:
         self,
         length: int,
         width: int,
-        height: int,
         thickness: int | None = None,
     ) -> list:
         matching = []
@@ -70,7 +69,6 @@ class LetterValidationService:
             if (
                 length <= d_len
                 and width <= d_width
-                and height <= d_thick
                 and (thickness is None or thickness <= d_thick)
             ):
                 dim_id = dim.get("id")
@@ -107,7 +105,6 @@ class LetterValidationService:
         dimension_products = self._find_products_by_dimensions(
             dimensions.length,
             dimensions.width,
-            dimensions.height,
             dimensions.thickness,
         )
         weight_products = self._find_products_by_weight(weight)

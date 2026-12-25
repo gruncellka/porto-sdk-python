@@ -24,10 +24,6 @@ def validate_cross_file_consistency(registries: PortoDataRegistries) -> None:
             feature_ids.add(str(porto_id))
 
     for product in registries.products:
-        if product.weight_tier is not None and product.weight_tier not in weight_tier_ids:
-            _data_error(
-                f"Product '{product.id}' references unknown weight tier '{product.weight_tier}'."
-            )
         for zone_id in product.zones or []:
             if zone_id not in zone_ids:
                 _data_error(f"Product '{product.id}' references unknown zone '{zone_id}'.")

@@ -1,4 +1,4 @@
-"""Dated format period selection and pack fit."""
+"""Dated format period selection and pack thickness fit."""
 
 from datetime import date
 
@@ -8,7 +8,6 @@ from porto_sdk.data.entities.products import FormatBound, FormatPeriod, PortoPro
 from porto_sdk.errors import DataError, PortoError, PortoErrorCode
 from porto_sdk.services.resolution.format import (
     fits_format,
-    format_max_weight,
     pick_format,
     reject_outside_format,
 )
@@ -30,11 +29,7 @@ def _period(**kwargs) -> FormatPeriod:
         "zones": ["domestic"],
         "effective_from": start,
         "effective_to": next_day,
-        "length": FormatBound(100, 353),
-        "width": FormatBound(70, 250),
         "thickness": FormatBound(max=20),
-        "weight": FormatBound(max=500),
-        "length_ratio": 1.4,
     }
     values.update(kwargs)
     return FormatPeriod(**values)
@@ -43,14 +38,11 @@ def _period(**kwargs) -> FormatPeriod:
 def test_pick_format_follows_half_open_period() -> None:
     product = _product(
         _period(),
-        _period(effective_from=next_day, effective_to=None, weight=FormatBound(max=1000)),
+        _period(effective_from=next_day, effective_to=None, thickness=FormatBound(max=30)),
     )
-    assert pick_format(product, "domestic", close).weight.max == 500
-    assert pick_format(product, "domestic", next).weight.max == 1000
+    assert pick_format(product, "domestic", close).thickness.max == 20
+    assert pick_format(product, "domestic", next).thickness.max == 30
     assert pick_format(product, "world", close) is None
-    assert format_max_weight(None) is None
-    assert format_max_weight(_period(weight=None)) is None
-    assert format_max_weight(_period()) == 500
 
 
 def test_pick_format_rejects_overlapping_periods() -> None:
@@ -62,30 +54,21 @@ def test_pick_format_rejects_overlapping_periods() -> None:
         pick_format(product, "domestic", close)
 
 
-def test_fits_format_checks_weight_faces_thickness_and_ratio() -> None:
+def test_fits_format_checks_thickness() -> None:
     period = _period()
     assert fits_format(None, weight=900) is True
-    assert fits_format(period, weight=500) is True
-    assert fits_format(period, weight=501) is False
     assert fits_format(period, weight=20, dimensions=None) is True
-    ok = Dimensions(length=220, width=110, height=5)
+    height_only = Dimensions(length=220, width=110, height=25)
+    assert fits_format(period, weight=20, dimensions=height_only) is True
+    ok = Dimensions(length=220, width=110, height=25, thickness=5)
     assert fits_format(period, weight=20, dimensions=ok) is True
-    swapped = Dimensions(length=80, width=200, height=5)
-    assert fits_format(period, weight=20, dimensions=swapped) is True
-    thick = Dimensions(length=220, width=110, height=25, thickness=25)
+    thick = Dimensions(length=220, width=110, height=5, thickness=25)
     assert fits_format(period, weight=20, dimensions=thick) is False
-    square = Dimensions(length=120, width=120, height=5)
-    assert fits_format(period, weight=20, dimensions=square) is False
-    short = Dimensions(length=90, width=70, height=5)
-    assert fits_format(period, weight=20, dimensions=short) is False
 
 
-def test_reject_outside_format_maps_weight_and_pack() -> None:
+def test_reject_outside_format_maps_pack() -> None:
     period = _period()
     reject_outside_format(period, product_id="grossbrief", weight=20)
-    with pytest.raises(PortoError) as heavy:
-        reject_outside_format(period, product_id="grossbrief", weight=501)
-    assert heavy.value.code == PortoErrorCode.PORTO_TOO_HEAVY
     with pytest.raises(PortoError) as pack:
         reject_outside_format(
             period,

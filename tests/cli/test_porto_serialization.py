@@ -26,6 +26,7 @@ PORTO_JSON_KEYS = frozenset(
         "is_valid",
         "warnings",
         "restrictions",
+        "format",
         "delivery_hint",
         "mark_type",
         "tracking",

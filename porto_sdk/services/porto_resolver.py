@@ -33,7 +33,7 @@ from ..requires import merge as merge_requires
 from ..types import Dimensions
 from .feature_kinds import kinds_for_services
 from .mark_resolution import resolve_mark_profile_id
-from .product_option_types import ServiceOption
+from .product_option_types import FormatLimit, ServiceOption
 from .resolution import (
     DeliveryHint,
     DeliveryPreference,
@@ -81,6 +81,7 @@ class Porto(BaseModel):
     is_valid: bool = True
     warnings: list[str] = []
     restrictions: Restrictions = Field(default_factory=lambda: Restrictions(impact=None))
+    format: FormatLimit | None = None
     delivery_hint: DeliveryHint | None = None
     mark_type: MarkType | None = None
     tracking: TrackingMode | None = None
@@ -433,6 +434,9 @@ class PortoResolver:
             lookup_service_price=self.get_service_price,
         )
 
+        from .product_options import _public_format
+        from .resolution.format import pick_format
+
         porto = Porto(
             product=product,
             zone=zone,
@@ -445,6 +449,9 @@ class PortoResolver:
             is_valid=True,
             warnings=[],
             restrictions=destination_restrictions,
+            format=_public_format(
+                pick_format(product, zone.id, self.data_loader.price_date())
+            ),
             delivery_hint=delivery_hint,
             mark_type=mark_type,
             tracking=tracking,
@@ -582,9 +589,9 @@ class PortoResolver:
         dimensions: Any,
     ) -> list[str]:
         rules = self.data_loader.get_rules()
-        if not rules or dimensions is None:
+        if not rules or dimensions is None or dimensions.thickness is None:
             return service_ids
-        thickness = dimensions.thickness if dimensions.thickness is not None else dimensions.height
+        thickness = dimensions.thickness
         on = self.data_loader.price_date()
         attached = list(service_ids)
         for rule in rules:

@@ -126,15 +126,15 @@ def catalog_products_exclude(product_id, context):
 
 @then(
     parsers.parse(
-        'catalog product "{product_id}" should have format length max {maximum:d}'
+        'catalog product "{product_id}" should have format thickness max {maximum:d}'
     )
 )
-def catalog_product_format_length(product_id, maximum, context):
+def catalog_product_format_thickness(product_id, maximum, context):
     row = _catalog_by_id(context, product_id)
     assert row is not None
     assert row.format is not None
-    assert row.format.length is not None
-    assert row.format.length.max == maximum
+    assert row.format.thickness is not None
+    assert row.format.thickness.max == maximum
 
 
 @when(parsers.parse('I match envelope "{envelope_id}" to product "{product_id}"'))

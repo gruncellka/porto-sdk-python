@@ -77,7 +77,6 @@ class ValidatedPortoDataLoader:
                 name=p.get("name"),
                 envelope_ids=p.get("envelope_ids") or [],
                 zones=p.get("zones") or [],
-                weight_tier=p.get("weight_tier"),
                 effective_from=p.get("effective_from"),
                 effective_to=p.get("effective_to"),
                 provider_mappings=p.get("provider_mappings"),

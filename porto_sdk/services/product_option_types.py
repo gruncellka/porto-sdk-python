@@ -35,11 +35,7 @@ class FormatBound(BaseModel):
 
 
 class FormatLimit(BaseModel):
-    length: FormatBound | None = None
-    width: FormatBound | None = None
     thickness: FormatBound | None = None
-    weight: FormatBound | None = None
-    length_ratio: float | None = None
 
 
 class ProductOption(BaseModel):

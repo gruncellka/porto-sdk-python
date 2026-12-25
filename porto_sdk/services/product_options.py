@@ -191,11 +191,7 @@ def _public_format(period: Any) -> FormatLimit | None:
     if period is None:
         return None
     return FormatLimit(
-        length=_public_bound(period.length),
-        width=_public_bound(period.width),
         thickness=_public_bound(period.thickness),
-        weight=_public_bound(period.weight),
-        length_ratio=period.length_ratio,
     )
 
 

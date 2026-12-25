@@ -54,9 +54,14 @@ class ResolutionCache:
         pins = _sorted_csv(request.service_ids)
         dims = ""
         if request.dimensions is not None:
+            thickness = (
+                ""
+                if request.dimensions.thickness is None
+                else str(request.dimensions.thickness)
+            )
             dims = (
                 f"{request.dimensions.length}x{request.dimensions.width}x"
-                f"{request.dimensions.height}"
+                f"{request.dimensions.height}x{thickness}"
             )
         return (
             f"resolve:{provider_id}:{request.country_code}:{request.weight}:"

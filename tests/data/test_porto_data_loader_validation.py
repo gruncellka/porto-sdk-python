@@ -29,6 +29,6 @@ def test_cross_file_validation_detects_broken_reference(porto_data_path) -> None
         verify_checksums=True,
     )
     broken = loaded["registries"]
-    broken.products[0].weight_tier = "MISSING_TIER"
+    broken.products[0].zones = ["MISSING_ZONE"]
     with pytest.raises(Exception):
         validator.validate_cross_file_consistency(broken)

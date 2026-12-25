@@ -40,11 +40,7 @@ class FormatPeriod:
     zones: list[str]
     effective_from: str | None = None
     effective_to: str | None = None
-    length: FormatBound | None = None
-    width: FormatBound | None = None
     thickness: FormatBound | None = None
-    weight: FormatBound | None = None
-    length_ratio: float | None = None
 
 
 @dataclass
@@ -55,7 +51,6 @@ class PortoProduct:
     name: str
     envelope_ids: list[str] = field(default_factory=list)
     zones: list[str] = field(default_factory=list)
-    weight_tier: str | None = None
     effective_from: str | None = None
     effective_to: str | None = None
     provider_mappings: dict[str, dict[str, Any]] | None = None
@@ -130,17 +125,12 @@ def _parse_format(raw: Any) -> list[FormatPeriod]:
     for row in raw:
         if not isinstance(row, dict):
             continue
-        ratio = row.get("length_ratio")
         periods.append(
             FormatPeriod(
                 zones=list(row.get("zones") or []),
                 effective_from=row.get("effective_from"),
                 effective_to=row.get("effective_to"),
-                length=_parse_bound(row.get("length")),
-                width=_parse_bound(row.get("width")),
                 thickness=_parse_bound(row.get("thickness")),
-                weight=_parse_bound(row.get("weight")),
-                length_ratio=float(ratio) if ratio is not None else None,
             )
         )
     return periods
@@ -176,7 +166,6 @@ class ProductsLoader(BaseEntityLoader):
                     name=p["name"],
                     envelope_ids=list(envelope_ids),
                     zones=list(zones),
-                    weight_tier=p.get("weight_tier"),
                     effective_from=p.get("effective_from"),
                     effective_to=p.get("effective_to"),
                     provider_mappings=p.get("provider_mappings"),
