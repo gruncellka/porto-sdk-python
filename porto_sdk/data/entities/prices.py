@@ -110,11 +110,11 @@ class PricesLoader(BaseEntityLoader):
         )
         if found is None:
             return None
+        if provider_date is None:
+            return found
         chosen = pick(list(found.periods), provider_date)
         if chosen is None:
             return None
-        if provider_date is None:
-            return found
         return replace(
             found,
             price=chosen.amount,
@@ -148,7 +148,11 @@ class PricesLoader(BaseEntityLoader):
             periods = self._service_prices.get((service_id, zone_id))
         else:
             periods = self._service_prices.get((service_id, None))
-        chosen = pick(list(periods), provider_date) if periods else None
+        if not periods:
+            return None
+        if provider_date is None:
+            return periods[0].amount
+        chosen = pick(list(periods), provider_date)
         return chosen.amount if chosen else None
 
     def load_service_prices(self, data: dict[str, Any]) -> None:

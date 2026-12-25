@@ -48,7 +48,8 @@ class BaseLoader:
             relative_path = "metadata.json"
             file_path = self.data_path / relative_path
             with open(file_path, "r", encoding="utf-8") as f:
-                self._metadata = json.load(f)
+                metadata: dict[str, Any] = json.load(f)
+            self._metadata = metadata
 
             # Build checksum map after loading metadata
             if self._metadata:

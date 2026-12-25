@@ -4,7 +4,28 @@ from datetime import datetime
 
 from packaging.specifiers import SpecifierSet
 
-from porto_sdk.catalog_time import Period, pick, provider_date
+from porto_sdk.catalog_time import Period, contains, pick, provider_date
+
+
+def test_naive_instant_is_rejected():
+    from porto_sdk.errors import DataError
+
+    try:
+        provider_date(datetime.fromisoformat("2026-12-31T22:30:00"), "Europe/Berlin")
+    except DataError:
+        return
+    raise AssertionError("naive as_of must fail")
+
+
+def test_unknown_zone_is_rejected():
+    from porto_sdk.errors import DataError
+
+    instant = datetime.fromisoformat("2026-12-31T22:30:00+00:00")
+    try:
+        provider_date(instant, "Not/AZone")
+    except DataError:
+        return
+    raise AssertionError("unknown zone must fail")
 
 
 def test_kyiv_crosses_the_year_before_berlin():
@@ -34,8 +55,15 @@ def test_pick_is_half_open_and_keeps_history():
     try:
         pick(rows, None)
     except DataError:
-        return
-    raise AssertionError("two periods without a date must fail")
+        pass
+    else:
+        raise AssertionError("two periods without a date must fail")
+    assert pick(rows, datetime.fromisoformat("2025-12-31").date()) is None
+    assert contains(None, "2026-01-01", "2027-01-01") is True
+    day = datetime.fromisoformat("2026-06-01").date()
+    assert contains(day, "2026-01-01", "2027-01-01") is True
+    assert contains(day, "2026-07-01", None) is False
+    assert contains(day, None, "2026-06-01") is False
 
 
 def test_published_sdk_range_refuses_1_0():
