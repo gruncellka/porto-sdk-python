@@ -143,3 +143,112 @@ class TestWireResolutionSwissPost:
         graph = loader.resolution_graph
         assert graph.strategy == "speed"
         assert "webstamp" in graph.wire_edges
+
+
+def test_dated_wire_codes_follow_provider_date() -> None:
+    from datetime import date
+
+    close = date(2026, 12, 31)
+    next = date(2027, 1, 1)
+    edges = {
+        "internetmarke": {
+            "grossbrief": {
+                "world": {
+                    "base": [
+                        "skip",
+                        {
+                            "code": 10051,
+                            "effective_from": "2026-01-01",
+                            "effective_to": "2027-01-01",
+                        },
+                        {"code": None, "effective_from": "2027-01-01"},
+                        {"code": 10071, "effective_from": "2027-01-01"},
+                    ],
+                    "services": {
+                        "einschreiben": [
+                            {
+                                "code": 11056,
+                                "effective_from": "2026-01-01",
+                                "effective_to": "2027-01-01",
+                            },
+                            {"code": 11076, "effective_from": "2027-01-01"},
+                        ]
+                    },
+                }
+            }
+        }
+    }
+    assert (
+        resolve_wire_code(
+            wire_edges=edges,
+            strategy="service",
+            wire="internetmarke",
+            product_id="grossbrief",
+            zone_id="world",
+            on=close,
+        )
+        == 10051
+    )
+    assert (
+        resolve_wire_code(
+            wire_edges=edges,
+            strategy="service",
+            wire="internetmarke",
+            product_id="grossbrief",
+            zone_id="world",
+            service_ids=["einschreiben"],
+            on=next,
+        )
+        == 11076
+    )
+    assert (
+        resolve_wire_code(
+            wire_edges=edges,
+            strategy=None,
+            wire="internetmarke",
+            product_id="grossbrief",
+            zone_id="world",
+            on=next,
+        )
+        == 10071
+    )
+
+
+def test_wire_on_rejects_unknown_base_shape() -> None:
+    from datetime import date
+
+    from porto_sdk.services.wire_resolution import _wire_on
+
+    assert _wire_on({"code": 1}, None) is None
+    assert _wire_on(None, None) is None
+    assert (
+        _wire_on(
+            [{"code": 10071, "effective_from": "2027-01-01"}],
+            date(2026, 12, 31),
+        )
+        is None
+    )
+    edges = {"internetmarke": {"grossbrief": {"world": {"base": {"code": 1}}}}}
+    try:
+        resolve_wire_code(
+            wire_edges=edges,
+            strategy=None,
+            wire="internetmarke",
+            product_id="grossbrief",
+            zone_id="world",
+        )
+    except Exception as exc:
+        assert getattr(exc, "code", None) == "PORTO_PRODUCT_NOT_FOUND"
+    else:
+        raise AssertionError("unknown wire base must fail")
+    for kwargs in (
+        {"wire": "missing", "product_id": "grossbrief", "zone_id": "world"},
+        {"wire": "internetmarke", "product_id": "missing", "zone_id": "world"},
+        {"wire": "internetmarke", "product_id": "grossbrief", "zone_id": "missing"},
+    ):
+        try:
+            resolve_wire_code(wire_edges=edges, strategy=None, **kwargs)
+        except Exception as exc:
+            assert getattr(exc, "code", None) == "PORTO_PRODUCT_NOT_FOUND"
+        else:
+            raise AssertionError("missing wire edge must fail")
