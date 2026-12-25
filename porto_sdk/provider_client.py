@@ -36,6 +36,7 @@ from .states import CapabilityState, capability_state
 if TYPE_CHECKING:
     from .client import PortoClient
     from .execution import ExecutionParameters, PortoMark, PortoMarkRequest
+    from .types import Dimensions
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,7 @@ class ProviderClient:
         service_ids: list[str] | None = None,
         delivery_preference: str | None = None,
         indemnity_tier: str | None = None,
+        dimensions: Dimensions | None = None,
         as_of: datetime | None = None,
     ) -> Porto:
         from .services.porto_resolver import ResolutionRequest
@@ -152,6 +154,7 @@ class ProviderClient:
                 service_ids=service_ids,
                 delivery_preference=preference,
                 indemnity_tier=indemnity_tier,
+                dimensions=dimensions,
                 as_of=as_of,
             )
         )

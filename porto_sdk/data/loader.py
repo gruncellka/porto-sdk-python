@@ -145,13 +145,14 @@ class PortoDataLoader:
                 f"providers/{self.provider_id}/marks.json",
                 f"providers/{self.provider_id}/features.json",
                 f"providers/{self.provider_id}/services.json",
+                f"providers/{self.provider_id}/rules.json",
             ]
             for relative_path in relaxed_files:
                 file_name = relative_path.split("/")[-1]
                 try:
                     data = self._base_loader.load_data(relative_path)
                     self._load_file_by_name(file_name, data=data, source_path=relative_path)
-                except RuntimeError:
+                except (RuntimeError, FileNotFoundError, OSError):
                     continue
             self._build_resolution_index()
 

@@ -105,3 +105,16 @@ class TestPriceZoneDerivation:
         assert domestic.amount > 0
         assert eu.amount > domestic.amount
         assert world.amount > domestic.amount
+
+
+@pytest.mark.offline
+class TestCatalogReads:
+    def test_products_lists_live_rows(self, client) -> None:
+        rows = bound_provider(client).products(country_code="DE")
+        ids = {row.id for row in rows}
+        assert "standardbrief" in ids
+        assert "grossbrief" in ids
+
+    def test_envelope_match_is_public(self, client) -> None:
+        match = client.envelopes.match("C5", "grossbrief")
+        assert match.kind == "strict_match"

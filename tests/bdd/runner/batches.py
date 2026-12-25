@@ -89,6 +89,12 @@ BDD_BATCHES: tuple[BddBatch, ...] = (
         feature_glob="core/clock.feature",
     ),
     BddBatch(
+        id="core-catalog",
+        label="Core · catalog products",
+        group=BddBatchGroup.CORE,
+        feature_glob="core/catalog.feature",
+    ),
+    BddBatch(
         id="core-restrictions",
         label="Core · restrictions",
         group=BddBatchGroup.CORE,

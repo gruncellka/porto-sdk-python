@@ -12,7 +12,6 @@ def _provider(porto_data_path: str, provider: str = "deutschepost"):
         PortoConfig(
             data=porto_data_path,
             providers={provider: ProviderRuntimeConfig()},
-            strict_data_validation=False,
         )
     )
     return client.provider(provider)
@@ -120,6 +119,33 @@ def test_domestic_501g_is_ambiguous_after_2027(porto_data_path: str) -> None:
         assert "maxibrief" in ids
     else:
         raise AssertionError("expected PORTO_PRODUCT_AMBIGUOUS")
+
+
+def test_swiss_thickness_surcharge_follows_rule_period(porto_data_path: str) -> None:
+    from porto_sdk.types import Dimensions
+
+    bound = _provider(porto_data_path, "swisspost")
+    dims = Dimensions(length=220, width=110, height=25, thickness=25)
+    before = bound.resolve(
+        country_code="CH",
+        weight=20,
+        product_id="a_post_standardbrief",
+        dimensions=dims,
+        as_of=datetime(2026, 6, 1, 12, tzinfo=UTC),
+    )
+    assert "zuschlag_dicke" in before.service_ids
+    try:
+        bound.resolve(
+            country_code="CH",
+            weight=20,
+            product_id="a_post_standardbrief",
+            dimensions=dims,
+            as_of=datetime(2027, 1, 1, 12, tzinfo=UTC),
+        )
+    except Exception as exc:
+        assert getattr(exc, "code", None) is not None
+    else:
+        raise AssertionError("expected 25 mm to leave the 2027 format")
 
 
 def test_wire_codes_follow_provider_date(porto_data_path: str) -> None:
