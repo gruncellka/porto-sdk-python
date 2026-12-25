@@ -404,6 +404,9 @@ class PortoDataLoader:
         """Get a service by id, or None if unknown."""
         return self._services_loader.get_service(service_id)
 
+    def get_rules(self) -> list[dict[str, Any]]:
+        return self._rules_loader.get_rules()
+
     def get_all_features(self) -> list[Feature]:
         """Get all features for the current provider"""
         return self._features_loader.get_all_features()

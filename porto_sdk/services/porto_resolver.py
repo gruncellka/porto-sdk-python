@@ -19,7 +19,7 @@ from ..data.entities.features import Feature
 from ..data.entities.services import Service
 from ..data.loader import PortoPricing, PortoProduct, PortoWeightTier, PortoZone
 from ..errors import PortoError, PortoErrorCode
-from ..errors.domains.data import raise_data_not_found
+from ..errors.domains.data import raise_data_invalid, raise_data_not_found
 from ..errors.domains.resolution import (
     raise_destination_invalid,
     raise_price_not_found,
@@ -320,6 +320,9 @@ class PortoResolver:
                 weight_tier_id,
                 envelope_id,
             )
+            candidates = self._fit_format(
+                candidates, zone.id, request.weight, request.dimensions
+            )
             try:
                 candidates, mapped_service_ids, selected_kinds = (
                     self._product_resolver.apply_service_tokens(
@@ -366,6 +369,15 @@ class PortoResolver:
                     message=(f"No product for zone={zone.id}, weight_tier={weight_tier_id}"),
                 )
 
+        from .resolution.format import pick_format, reject_outside_format
+
+        reject_outside_format(
+            pick_format(product, zone.id, self.data_loader.price_date()),
+            product_id=product.id,
+            weight=request.weight,
+            dimensions=request.dimensions,
+        )
+
         delivery_hint = self._delivery_resolver.resolve(product, zone.id)
 
         # 6. Base price lookup
@@ -407,6 +419,11 @@ class PortoResolver:
         mark_type = profile.mark_type if profile else getattr(product, "mark_type", None)
         tracking = getattr(product, "tracking", None)
 
+        mapped_service_ids = self._attach_rules(
+            product.id,
+            mapped_service_ids,
+            request.dimensions,
+        )
         quote = compose_quote(
             product_id=product.id,
             product_amount=pricing.price,
@@ -538,6 +555,59 @@ class PortoResolver:
             },
         }
 
+    def _fit_format(
+        self,
+        candidates: list[PortoProduct],
+        zone_id: str,
+        weight: int,
+        dimensions: Dimensions | None,
+    ) -> list[PortoProduct]:
+        from .resolution.format import fits_format, pick_format
+
+        on = self.data_loader.price_date()
+        return [
+            product
+            for product in candidates
+            if fits_format(
+                pick_format(product, zone_id, on),
+                weight=weight,
+                dimensions=dimensions,
+            )
+        ]
+
+    def _attach_rules(
+        self,
+        product_id: str,
+        service_ids: list[str],
+        dimensions: Any,
+    ) -> list[str]:
+        rules = self.data_loader.get_rules()
+        if not rules or dimensions is None:
+            return service_ids
+        thickness = dimensions.thickness if dimensions.thickness is not None else dimensions.height
+        on = self.data_loader.price_date()
+        attached = list(service_ids)
+        for rule in rules:
+            kind = str(rule.get("kind") or "")
+            if kind != "band_attach":
+                raise_data_invalid(
+                    f"Unsupported provider rule kind: {kind}",
+                    details={"kind": kind, "rule_id": rule.get("id")},
+                )
+            if product_id not in (rule.get("product_ids") or []):
+                continue
+            if not contains(on, rule.get("effective_from"), rule.get("effective_to")):
+                continue
+            minimum = rule.get("min_exclusive")
+            maximum = rule.get("max_inclusive")
+            if minimum is None or maximum is None:
+                continue
+            if thickness > minimum and thickness <= maximum:
+                service_id = str(rule.get("service_id") or "")
+                if service_id and service_id not in attached:
+                    attached.append(service_id)
+        return attached
+
     def _enrich_ambiguous_error(
         self, exc: PortoError, candidates: list[PortoProduct], zone_id: str
     ) -> None:
@@ -575,8 +645,10 @@ class PortoResolver:
     def get_product(self, product_id: str) -> PortoProduct | None:
         return self.catalog.get_product(product_id)
 
-    def get_product_constraints(self, product_id: str) -> dict[str, Any]:
-        return self.catalog.get_product_constraints(product_id)
+    def get_product_constraints(
+        self, product_id: str, zone_id: str | None = None
+    ) -> dict[str, Any]:
+        return self.catalog.get_product_constraints(product_id, zone_id)
 
     def get_graph(self) -> dict[str, Any]:
         return self.catalog.get_graph()

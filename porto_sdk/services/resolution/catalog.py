@@ -32,7 +32,9 @@ class PortoCatalog:
     def get_product(self, product_id: str) -> PortoProduct | None:
         return self._loader.get_product(product_id)
 
-    def get_product_constraints(self, product_id: str) -> dict[str, Any]:
+    def get_product_constraints(
+        self, product_id: str, zone_id: str | None = None
+    ) -> dict[str, Any]:
         product = self._loader.get_product(product_id)
         if product is None:
             raise_data_not_found(
@@ -40,10 +42,23 @@ class PortoCatalog:
                 entity_id=product_id,
             )
             raise AssertionError("unreachable")
-        tier = (
-            self._loader.get_weight_tier(product.weight_tier) if product.weight_tier else None
-        )
-        max_weight = tier.max_weight if tier else None
+        from .format import format_max_weight, pick_format
+
+        on = self._loader.price_date()
+        period = pick_format(product, zone_id, on) if zone_id else None
+        max_weight = format_max_weight(period)
+        if max_weight is None and zone_id is None:
+            live = [
+                format_max_weight(pick_format(product, zone, on))
+                for zone in product.zones
+            ]
+            weights = [value for value in live if value is not None]
+            max_weight = max(weights) if weights else None
+        if max_weight is None:
+            tier = (
+                self._loader.get_weight_tier(product.weight_tier) if product.weight_tier else None
+            )
+            max_weight = tier.max_weight if tier else None
         if max_weight is None:
             links = getattr(self._loader.resolution_graph, "links", {}) or {}
             link = links.get(product.id) if isinstance(links, dict) else None
@@ -61,6 +76,7 @@ class PortoCatalog:
             "allowed_envelope_ids": list(product.envelope_ids),
             "min_weight": 0,
             "max_weight": max_weight,
+            "format": period,
         }
 
     def get_graph(self) -> dict[str, Any]:

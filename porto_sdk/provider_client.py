@@ -187,6 +187,20 @@ class ProviderClient:
             as_of=as_of,
         )
 
+    def products(
+        self,
+        *,
+        country_code: str | None = None,
+        as_of: datetime | None = None,
+    ) -> list[ProductOption]:
+        from .services.product_options import list_provider_products
+
+        return list_provider_products(
+            self._resolver,
+            country_code=country_code,
+            as_of=as_of,
+        )
+
     def options(
         self,
         *,

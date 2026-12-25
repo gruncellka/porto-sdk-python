@@ -30,6 +30,24 @@ class ProductIndemnity:
 
 
 @dataclass
+class FormatBound:
+    min: int | None = None
+    max: int | None = None
+
+
+@dataclass
+class FormatPeriod:
+    zones: list[str]
+    effective_from: str | None = None
+    effective_to: str | None = None
+    length: FormatBound | None = None
+    width: FormatBound | None = None
+    thickness: FormatBound | None = None
+    weight: FormatBound | None = None
+    length_ratio: float | None = None
+
+
+@dataclass
 class PortoProduct:
     """Product model — maps to porto-data/schemas/products.schema.json"""
 
@@ -48,6 +66,7 @@ class PortoProduct:
     included_features: list[str] = field(default_factory=list)
     indemnity: ProductIndemnity | None = None
     requires: tuple[Requirement, ...] = ()
+    format: list[FormatPeriod] = field(default_factory=list)
 
 
 def _parse_span(raw: object) -> DeliverySpan:
@@ -91,6 +110,42 @@ def _parse_delivery(raw: Any) -> list[DeliveryEntry]:
     return entries
 
 
+def _parse_bound(raw: Any) -> FormatBound | None:
+    if not isinstance(raw, dict):
+        return None
+    minimum = raw.get("min")
+    maximum = raw.get("max")
+    if minimum is None and maximum is None:
+        return None
+    return FormatBound(
+        min=int(minimum) if minimum is not None else None,
+        max=int(maximum) if maximum is not None else None,
+    )
+
+
+def _parse_format(raw: Any) -> list[FormatPeriod]:
+    if not isinstance(raw, list):
+        return []
+    periods: list[FormatPeriod] = []
+    for row in raw:
+        if not isinstance(row, dict):
+            continue
+        ratio = row.get("length_ratio")
+        periods.append(
+            FormatPeriod(
+                zones=list(row.get("zones") or []),
+                effective_from=row.get("effective_from"),
+                effective_to=row.get("effective_to"),
+                length=_parse_bound(row.get("length")),
+                width=_parse_bound(row.get("width")),
+                thickness=_parse_bound(row.get("thickness")),
+                weight=_parse_bound(row.get("weight")),
+                length_ratio=float(ratio) if ratio is not None else None,
+            )
+        )
+    return periods
+
+
 def _parse_indemnity(raw: Any) -> ProductIndemnity | None:
     if not isinstance(raw, dict):
         return None
@@ -132,6 +187,7 @@ class ProductsLoader(BaseEntityLoader):
                     included_features=list(p.get("included_features") or []),
                     indemnity=_parse_indemnity(p.get("indemnity")),
                     requires=parse_requires_list(p.get("requires"), path="products.requires"),
+                    format=_parse_format(p.get("format")),
                 )
             )
 

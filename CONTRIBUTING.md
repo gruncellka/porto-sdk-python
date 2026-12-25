@@ -50,6 +50,7 @@ Error codes are authored in porto-features (`errors.json`). Do not hand-edit `po
 
 ## Pull requests
 
+- Open the pull request into `dev`. When `dev` is green, fast-forward `main` to that SHA.
 - Keep the change focused. Add tests when behavior changes.
 - Run `make validate`.
 - Update [CHANGELOG.md](CHANGELOG.md) for user-visible changes.
@@ -57,4 +58,4 @@ Error codes are authored in porto-features (`errors.json`). Do not hand-edit `po
 
 ## Releases
 
-Version in `pyproject.toml` must match git tag `vX.Y.Z`. Bump with `bump2version` (`.bumpversion.cfg`; `tag = False` — create `vX.Y.Z` on main manually). PRs require the `validate` check. Tag publish runs validate → artifact → heavy → PyPI → GitHub Release.
+Version in `pyproject.toml` must match git tag `vX.Y.Z`. Bump with `bump2version` (`.bumpversion.cfg`; `tag = False` — create `vX.Y.Z` on `main` after `main` matches `dev`). PRs require the `validate` check. Tag publish runs validate → artifact → heavy → PyPI → GitHub Release.
