@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from unittest.mock import MagicMock
 
 import pytest
@@ -133,6 +134,12 @@ async def test_mark_does_not_re_resolve(client) -> None:
     boom = MagicMock()
     boom.resolve.side_effect = AssertionError("mark must not re-resolve")
     boom.get_service_price.return_value = None
+
+    @contextmanager
+    def at(_as_of=None):
+        yield
+
+    boom.at = at
     execution.set_resolver(boom)
     await execution.mark(PortoMarkRequest(porto=porto))
     boom.resolve.assert_not_called()

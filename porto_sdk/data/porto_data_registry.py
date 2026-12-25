@@ -106,6 +106,7 @@ class PortoDataRegistry:
         self._data_path: str = ""
         self._provider_id: str = ""
         self._loader: PortoDataLoader | None = None
+        self._loaders: dict[str, PortoDataLoader] = {}
 
     @property
     def data_path(self) -> str:
@@ -137,11 +138,17 @@ class PortoDataRegistry:
     def loader_for(self, provider_id: str) -> PortoDataLoader:
         """Provider-scoped loader sharing the same porto-data path."""
         pid = validate_provider(provider_id, self.data_path)
-        return PortoDataLoader(
-            self.data_path,
-            provider=pid,
-            strict_mode=self._config.strict_data_validation,
-        )
+        if pid == self.provider_id:
+            return self.loader
+        cached = self._loaders.get(pid)
+        if cached is None:
+            cached = PortoDataLoader(
+                self.data_path,
+                provider=pid,
+                strict_mode=self._config.strict_data_validation,
+            )
+            self._loaders[pid] = cached
+        return cached
 
     def get_metadata(self) -> dict[str, Any] | None:
         """Load metadata.json from porto-data. Returns None if not found."""

@@ -75,6 +75,7 @@ class PortoDataLoader:
         data_path_obj = Path(data_path)
         self._validated_files: dict[str, dict[str, Any]] = {}
         self.provider_id = provider.strip().lower()
+        self.provider_date: date | None = None
 
         # Initialize base loader for common operations
         self._base_loader = BaseLoader(data_path_obj, verify_checksums)
@@ -157,6 +158,19 @@ class PortoDataLoader:
     @property
     def data_path(self) -> Path:
         return self._base_loader.data_path
+
+    def price_date(self) -> date:
+        """The provider date for a price read. An unset date means now."""
+        if self.provider_date is not None:
+            return self.provider_date
+        from datetime import UTC, datetime
+
+        from ..catalog_time import provider_date
+
+        provider = self.get_provider(self.provider_id)
+        country = provider.country if provider is not None else ""
+        zone = self.get_timezone_for_country(country or "") or "UTC"
+        return provider_date(datetime.now(UTC), zone)
 
     def _resolve_graph_file_path(self, filename: str) -> str:
         if filename.startswith(("policy/", "formats/", "providers/")):
@@ -272,14 +286,18 @@ class PortoDataLoader:
         Get price by product_id + zone + weight_tier (lookup_rules.price_lookup).
         Use this instead of accessing _prices_loader directly.
         """
-        return self._prices_loader.get_pricing(product_id, zone_id, weight_tier_id)
+        return self._prices_loader.get_pricing(
+            product_id, zone_id, weight_tier_id, provider_date=self.price_date(),
+        )
 
     def get_service_price(self, service_id: str, zone_id: str | None = None) -> int | None:
         """
         Get price for a service by catalog id (and zone when rows are zoned).
         Returns amount in cents, or None if not found in porto-data.
         """
-        return self._prices_loader.get_service_price(service_id, zone_id)
+        return self._prices_loader.get_service_price(
+            service_id, zone_id, provider_date=self.price_date()
+        )
 
     def provider_jurisdiction_tokens(self, provider_id: str | None = None) -> frozenset[str]:
         pid = (provider_id or self.provider_id or "").strip().lower()

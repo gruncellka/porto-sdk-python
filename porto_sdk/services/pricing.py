@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from ..kinds import ServiceKind
@@ -32,6 +34,7 @@ class PriceInput(BaseModel):
     services: list[ServiceKind] | None = None
     service_ids: list[str] | None = None
     delivery_preference: DeliveryPreference | None = None
+    as_of: datetime | None = None
 
     model_config = {"extra": "forbid"}
 
@@ -47,6 +50,7 @@ def price(
     services: list[ServiceKind] | None = None,
     service_ids: list[str] | None = None,
     delivery_preference: DeliveryPreference | None = None,
+    as_of: datetime | None = None,
 ) -> Pricing:
     """Public consumer price from destination facts — not catalog zone_id."""
     porto = resolver.resolve(
@@ -59,6 +63,7 @@ def price(
             services=services,
             service_ids=service_ids,
             delivery_preference=delivery_preference,
+            as_of=as_of,
         )
     )
     return Pricing(

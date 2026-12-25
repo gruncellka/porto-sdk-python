@@ -17,6 +17,7 @@ pytest_plugins = [
     "tests.bdd.steps.config",
     "tests.bdd.steps.envelopes",
     "tests.bdd.steps.resolution",
+    "tests.bdd.steps.clock",
     "tests.bdd.steps.products",
     "tests.bdd.steps.common",
     "tests.bdd.steps.assertions",

@@ -125,6 +125,7 @@ def resolve_kwargs_from_context(context: dict[str, Any], **overrides: Any) -> di
         "services": kinds,
         "service_ids": service_ids or None,
         "indemnity_tier": overrides.get("indemnity_tier", context.get("indemnity_tier")),
+        "as_of": overrides.get("as_of", context.get("as_of")),
     }
     return {key: value for key, value in payload.items() if value is not None}
 

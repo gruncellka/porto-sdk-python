@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
+from ..catalog_time import contains
 from .porto_resolver import PortoResolver
 from .product_option_types import (
     Estimate,
@@ -62,6 +64,23 @@ def list_product_options(
     country_code: str,
     weight: int,
     envelope_id: str | None = None,
+    as_of: datetime | None = None,
+) -> list[ProductOption]:
+    with resolver.at(as_of):
+        return _list_product_options(
+            resolver,
+            country_code=country_code,
+            weight=weight,
+            envelope_id=envelope_id,
+        )
+
+
+def _list_product_options(
+    resolver: PortoResolver,
+    *,
+    country_code: str,
+    weight: int,
+    envelope_id: str | None,
 ) -> list[ProductOption]:
     zone = resolver.resolve_zone(country_code.strip().upper())
     weight_tier_id = resolver.weight_tier_resolver.resolve(weight)
@@ -79,10 +98,14 @@ def list_product_options(
             continue
         if not product_resolver.is_valid_combination(product.id, zone.id, weight_tier_id):
             continue
+        if not contains(resolver.data_loader.provider_date, product.effective_from, product.effective_to):
+            continue
 
         pricing = resolver.get_price_by_product_zone_weight_tier(
             product.id, zone.id, weight_tier_id
         )
+        if pricing is None:
+            continue
         facts = product_resolver.candidate_facts(product, zone.id)
         max_weight = constraints.get("max_weight")
 
@@ -107,6 +130,23 @@ def list_product_options(
 
 
 def estimate_for_product(
+    resolver: PortoResolver,
+    *,
+    product_id: str,
+    country_code: str,
+    weight: int,
+    as_of: datetime | None = None,
+) -> Estimate:
+    with resolver.at(as_of):
+        return _estimate_for_product(
+            resolver,
+            product_id=product_id,
+            country_code=country_code,
+            weight=weight,
+        )
+
+
+def _estimate_for_product(
     resolver: PortoResolver,
     *,
     product_id: str,

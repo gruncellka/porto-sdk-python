@@ -2,6 +2,17 @@
 
 [Unreleased]
 
+### Added
+
+- `as_of` on `resolve`, `price`, `options`, and `estimate` is one aware instant. The provider zone turns it into the provider date.
+
+### Changed
+
+- Resolved quotes are not cached. The loaded catalog index is.
+- The runtime catalog gate accepts porto-data `>=0.7.0,<2.0.0`.
+- One provider loader is reused, so mark pricing sees the same provider date as resolve.
+- Resolve keeps a graph candidate only when a price period for that product, zone, and weight tier contains the provider date.
+
 ## 0.2.0 - 2026-11-04
 
 ### Added

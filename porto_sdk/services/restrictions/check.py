@@ -50,9 +50,19 @@ class RestrictionsService:
         country_code: str,
         region_code: str | None = None,
     ) -> Restrictions:
+        from datetime import UTC, datetime
+
+        from ...catalog_time import provider_date
+        from ..jurisdictions import JurisdictionsService
+
+        provider = self._loader.get_provider(self._provider_id)
+        country = provider.country if provider is not None else ""
+        zone = JurisdictionsService(self._loader).timezone_for_country(country or "")
+        on = provider_date(datetime.now(UTC), zone)
         return for_destination(
             self._loader,
             country_code,
             region_code,
             provider_id=self._provider_id,
+            as_of=on,
         )

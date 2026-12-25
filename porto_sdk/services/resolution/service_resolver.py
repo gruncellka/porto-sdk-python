@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, NoReturn
 
+from ...catalog_time import contains
 from ...data.entities.features import Feature
 from ...data.entities.products import PortoProduct
 from ...data.entities.services import Service
@@ -251,5 +252,10 @@ class ServiceResolver:
         services = self._loader.get_services_for_product(product_id)
         zone_services = self._loader.get_services_for_zone(zone_id)
         zone_ids = {zs.id for zs in zone_services}
-        available = [s for s in services if s.id in zone_ids]
+        on = getattr(self._loader, "provider_date", None)
+        available = [
+            s
+            for s in services
+            if s.id in zone_ids and contains(on, s.effective_from, s.effective_to)
+        ]
         return {"is_valid": True, "data": {"services": available}}

@@ -9,6 +9,7 @@ Catalog identity is concrete ``id``.
 from collections.abc import Sequence
 from typing import Any, Literal
 
+from ...catalog_time import contains
 from ...data.loader import PortoDataLoader, PortoProduct
 from ...errors import PortoError, PortoErrorCode
 from ...kinds import ServiceKind
@@ -58,8 +59,17 @@ class ProductResolver:
             candidates: list[PortoProduct] = []
             for product_id in product_ids:
                 product = self._loader.get_product(product_id)
-                if product is not None and _envelope_matches(product, envelope_id):
-                    candidates.append(product)
+                if product is None or not _envelope_matches(product, envelope_id):
+                    continue
+                if not contains(
+                    getattr(self._loader, "provider_date", None),
+                    product.effective_from,
+                    product.effective_to,
+                ):
+                    continue
+                if not self._priced(product.id, zone_id, weight_tier_id):
+                    continue
+                candidates.append(product)
             return candidates
 
         links = self._get_links()
@@ -69,9 +79,22 @@ class ProductResolver:
                 continue
             if not _envelope_matches(product, envelope_id):
                 continue
+            if not contains(
+                getattr(self._loader, "provider_date", None),
+                product.effective_from,
+                product.effective_to,
+            ):
+                continue
             if self._is_valid_combination(product.id, zone_id, weight_tier_id, links):
-                candidates.append(product)
+                if self._priced(product.id, zone_id, weight_tier_id):
+                    candidates.append(product)
         return candidates
+
+    def _priced(self, product_id: str, zone_id: str, weight_tier_id: str) -> bool:
+        return (
+            self._loader.get_price_by_product_zone_weight_tier(product_id, zone_id, weight_tier_id)
+            is not None
+        )
 
     def resolve(self, input: ResolvedInput) -> PortoProduct | None:
         candidates = self.find_candidates(input.zone_id, input.weight_tier_id, input.envelope_id)

@@ -23,6 +23,8 @@ class Service:
     supported_zones: tuple[str, ...] = ()
     combinable_with: tuple[str, ...] | None = None
     product_ids: tuple[str, ...] = ()
+    effective_from: str | None = None
+    effective_to: str | None = None
 
 
 def _parse_service(row: dict[str, Any]) -> Service:
@@ -39,6 +41,8 @@ def _parse_service(row: dict[str, Any]) -> Service:
         supported_zones=tuple(str(z) for z in (row.get("supported_zones") or []) if z),
         combinable_with=tuple(str(s) for s in combinable) if isinstance(combinable, list) else None,
         product_ids=tuple(str(p) for p in product_ids) if isinstance(product_ids, list) else (),
+        effective_from=str(row["effective_from"]) if row.get("effective_from") else None,
+        effective_to=str(row["effective_to"]) if row.get("effective_to") else None,
     )
 
 
