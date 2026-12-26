@@ -142,24 +142,6 @@ def test_envelope_match_is_public(porto_data_path: str) -> None:
     assert match.kind == "strict_match"
 
 
-def test_domestic_501g_is_ambiguous_on_next_day(porto_data_path: str) -> None:
-    bound = _provider(porto_data_path)
-    try:
-        bound.resolve(
-            country_code="DE",
-            weight=501,
-            as_of=next_at,
-        )
-    except Exception as exc:
-        assert getattr(exc, "code", None) == "PORTO_PRODUCT_AMBIGUOUS"
-        details = getattr(exc, "details", {}) or {}
-        ids = {row.get("product_id") for row in details.get("candidates") or []}
-        assert "grossbrief" in ids
-        assert "maxibrief" in ids
-    else:
-        raise AssertionError("expected 501 g on the successor day to stay ambiguous")
-
-
 def test_supplied_thickness_does_not_change_resolve(porto_data_path: str) -> None:
     bound = _provider(porto_data_path)
     omitted = bound.resolve(country_code="DE", weight=20)

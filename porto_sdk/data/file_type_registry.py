@@ -10,7 +10,9 @@ if TYPE_CHECKING:
     from .loader import PortoDataLoader
 
 # file_type values that are validated but have no entity payload to load
-_SKIP_FILE_TYPES = frozenset({"graph", "execution", "integrations", "integration"})
+_SKIP_FILE_TYPES = frozenset(
+    {"graph", "execution", "integrations", "integration", "provider_rules"}
+)
 
 
 @dataclass
