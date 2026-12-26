@@ -4,10 +4,12 @@ Prices Entity Loader
 Handles loading and querying prices entity.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
+from ...catalog_time import Period, pick
 from .base import BaseEntityLoader
 
 
@@ -24,6 +26,7 @@ class PortoPricing:
     currency: str | None = None  # ISO 4217; None → provider graph default
     effective_from: str | None = None
     effective_to: str | None = None
+    periods: tuple[Period, ...] = ()
 
 
 class PricesLoader(BaseEntityLoader):
@@ -39,14 +42,14 @@ class PricesLoader(BaseEntityLoader):
     def __init__(self, data_path: Path, checksum_map: dict[str, str]):
         super().__init__(data_path, checksum_map)
         self._prices: list[PortoPricing] = []
-        self._service_prices: dict[tuple[str, str | None], int] = {}
+        self._service_prices: dict[tuple[str, str | None], tuple[Period, ...]] = {}
         self._zoned_service_ids: set[str] = set()
 
     def load(self, data: dict[str, Any]) -> None:
         """
         Transform prices JSON to PortoPricing objects
 
-        Extracts current active price from price array (first entry).
+        Stores every price period. The first entry stays on ``price`` until a provider date is applied.
         Currency: row override → file unit → None (caller uses provider default).
         """
         product_prices_data = data.get("prices", {}).get("product_prices", [])
@@ -59,11 +62,8 @@ class PricesLoader(BaseEntityLoader):
         self._prices = []
 
         for pp in product_prices_data:
-            price_entries = pp.get("price", [])
-            current_price = price_entries[0] if price_entries else {"amount": 0}
-            price_amount = current_price.get("amount", current_price.get("price", 0))
-            effective_from = current_price.get("effective_from")
-            effective_to = current_price.get("effective_to")
+            periods = _periods(pp.get("price", []))
+            first = periods[0] if periods else Period(0, None, None)
             row_currency = pp.get("currency")
             currency = str(row_currency).strip().upper() if row_currency else file_currency
 
@@ -72,10 +72,11 @@ class PricesLoader(BaseEntityLoader):
                     product_id=pp["product_id"],
                     zone=pp["zone"],
                     weight_tier=pp["weight_tier"],
-                    price=int(price_amount),
+                    price=first.amount,
                     currency=currency,
-                    effective_from=str(effective_from) if effective_from is not None else None,
-                    effective_to=str(effective_to) if effective_to is not None else None,
+                    effective_from=first.effective_from,
+                    effective_to=first.effective_to,
+                    periods=tuple(periods),
                 )
             )
 
@@ -91,19 +92,34 @@ class PricesLoader(BaseEntityLoader):
         return self._prices
 
     # Query methods specific to prices
-    def get_pricing(self, product_id: str, zone_id: str, weight_tier: str) -> PortoPricing | None:
-        """
-        Get pricing for product, zone, and weight_tier combination
-
-        Returns the current active price.
-        """
-        return next(
+    def get_pricing(
+        self,
+        product_id: str,
+        zone_id: str,
+        weight_tier: str,
+        provider_date: date | None = None,
+    ) -> PortoPricing | None:
+        """Price row for one cell. ``provider_date`` selects the half-open period."""
+        found = next(
             (
                 p
                 for p in self._prices
                 if p.product_id == product_id and p.zone == zone_id and p.weight_tier == weight_tier
             ),
             None,
+        )
+        if found is None:
+            return None
+        if provider_date is None:
+            return found
+        chosen = pick(list(found.periods), provider_date)
+        if chosen is None:
+            return None
+        return replace(
+            found,
+            price=chosen.amount,
+            effective_from=chosen.effective_from,
+            effective_to=chosen.effective_to,
         )
 
     def get_prices_for_product(self, product_id: str) -> list[PortoPricing]:
@@ -114,7 +130,12 @@ class PricesLoader(BaseEntityLoader):
         """Get all prices for a zone"""
         return [p for p in self._prices if p.zone == zone_id]
 
-    def get_service_price(self, service_id: str, zone_id: str | None = None) -> int | None:
+    def get_service_price(
+        self,
+        service_id: str,
+        zone_id: str | None = None,
+        provider_date: date | None = None,
+    ) -> int | None:
         """
         Get price for a service by catalog id.
 
@@ -124,8 +145,15 @@ class PricesLoader(BaseEntityLoader):
         if service_id in self._zoned_service_ids:
             if not zone_id:
                 return None
-            return self._service_prices.get((service_id, zone_id))
-        return self._service_prices.get((service_id, None))
+            periods = self._service_prices.get((service_id, zone_id))
+        else:
+            periods = self._service_prices.get((service_id, None))
+        if not periods:
+            return None
+        if provider_date is None:
+            return periods[0].amount
+        chosen = pick(list(periods), provider_date)
+        return chosen.amount if chosen else None
 
     def load_service_prices(self, data: dict[str, Any]) -> None:
         """Load top-level service_prices file (file_type: service_prices)."""
@@ -137,9 +165,26 @@ class PricesLoader(BaseEntityLoader):
         price_entries = sp.get("price", [])
         if not service_id or not price_entries:
             return
-        amount = price_entries[0].get("amount", price_entries[0].get("price", 0))
         zone = sp.get("zone")
         zone_key = str(zone) if zone else None
-        self._service_prices[(str(service_id), zone_key)] = int(amount)
+        self._service_prices[(str(service_id), zone_key)] = tuple(_periods(price_entries))
         if zone_key is not None:
             self._zoned_service_ids.add(str(service_id))
+
+
+def _periods(entries: list[Any]) -> list[Period]:
+    rows: list[Period] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        amount = item.get("amount", item.get("price", 0))
+        start = item.get("effective_from")
+        end = item.get("effective_to")
+        rows.append(
+            Period(
+                amount=int(amount or 0),
+                effective_from=str(start) if start else None,
+                effective_to=str(end) if end else None,
+            )
+        )
+    return rows

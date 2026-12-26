@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from .adapters.execution_registry import (
@@ -133,6 +134,7 @@ class ProviderClient:
         service_ids: list[str] | None = None,
         delivery_preference: str | None = None,
         indemnity_tier: str | None = None,
+        as_of: datetime | None = None,
     ) -> Porto:
         from .services.porto_resolver import ResolutionRequest
         from .services.resolution.types import DeliveryPreference
@@ -150,6 +152,7 @@ class ProviderClient:
                 service_ids=service_ids,
                 delivery_preference=preference,
                 indemnity_tier=indemnity_tier,
+                as_of=as_of,
             )
         )
 
@@ -164,6 +167,7 @@ class ProviderClient:
         services: list[ServiceKind] | None = None,
         service_ids: list[str] | None = None,
         delivery_preference: str | None = None,
+        as_of: datetime | None = None,
     ) -> Pricing:
         from .services.resolution.types import DeliveryPreference
 
@@ -180,6 +184,21 @@ class ProviderClient:
             services=services,
             service_ids=service_ids,
             delivery_preference=preference,
+            as_of=as_of,
+        )
+
+    def products(
+        self,
+        *,
+        country_code: str | None = None,
+        as_of: datetime | None = None,
+    ) -> list[ProductOption]:
+        from .services.product_options import list_provider_products
+
+        return list_provider_products(
+            self._resolver,
+            country_code=country_code,
+            as_of=as_of,
         )
 
     def options(
@@ -188,6 +207,7 @@ class ProviderClient:
         country_code: str,
         weight: int,
         envelope_id: str | None = None,
+        as_of: datetime | None = None,
     ) -> list[ProductOption]:
         from .services.product_options import list_product_options as _list
 
@@ -196,6 +216,7 @@ class ProviderClient:
             country_code=country_code,
             weight=weight,
             envelope_id=envelope_id,
+            as_of=as_of,
         )
 
     def estimate(
@@ -204,6 +225,7 @@ class ProviderClient:
         product_id: str,
         country_code: str,
         weight: int,
+        as_of: datetime | None = None,
     ):
         from .services.product_options import estimate_for_product
 
@@ -212,6 +234,7 @@ class ProviderClient:
             product_id=product_id,
             country_code=country_code,
             weight=weight,
+            as_of=as_of,
         )
 
     def advise(

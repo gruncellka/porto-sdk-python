@@ -19,7 +19,6 @@ from ..envelopes.types import (
     Match,
 )
 from ..errors import PortoError, PortoErrorCode
-from ..types import Dimensions
 from .execution_binding import ExecutionBinding
 from .validation import LetterValidationService
 
@@ -45,7 +44,8 @@ def format_envelope_sheets(envelope: PortoEnvelope) -> builtins.list[EnvelopeShe
 
 @dataclass(frozen=True)
 class EnvelopeIdentity:
-    dimensions: Dimensions
+    width: int
+    height: int
     format: str | None
     resolution_weight: int
 
@@ -81,15 +81,12 @@ class Envelopes(Protocol):
         self,
         *,
         envelope_format: str | None = None,
-        dimensions: dict[str, Any] | None = None,
+        width: float | None = None,
+        height: float | None = None,
         weight: int,
     ) -> EnvelopeIdentity: ...
 
-    def validate_for_product(self, envelope_id: str, product_id: str) -> Match: ...
-
-    def resolve(
-        self, candidate: dict[str, object], product_id: str, mode: str | None = None
-    ) -> Match: ...
+    def match(self, envelope_id: str, product_id: str) -> Match: ...
 
 
 class EnvelopeResolverService:
@@ -125,79 +122,52 @@ class EnvelopeResolverService:
             issues.append(f"missing {', '.join(missing_top)}")
 
         has_format = bool(getattr(args, "format", None))
-        has_length = getattr(args, "length", None) is not None
         has_width = getattr(args, "width", None) is not None
         has_height = getattr(args, "height", None) is not None
-        has_any_dimensions = has_length or has_width or has_height
+        has_face = has_width or has_height
 
-        if not has_format and not has_any_dimensions:
-            issues.append("provide either --format or all of --length --width --height")
-        elif has_format and has_any_dimensions:
-            issues.append("use either --format OR --length --width --height, not both")
+        if not has_format and not has_face:
+            issues.append("provide either --format or --width and --height")
+        elif has_format and has_face:
+            issues.append("use either --format OR --width --height, not both")
         elif not has_format:
-            missing_dims: builtins.list[str] = []
-            if not has_length:
-                missing_dims.append("--length")
+            missing_face: builtins.list[str] = []
             if not has_width:
-                missing_dims.append("--width")
+                missing_face.append("--width")
             if not has_height:
-                missing_dims.append("--height")
-            if missing_dims:
-                issues.append(f"missing {', '.join(missing_dims)} for dimension mode")
+                missing_face.append("--height")
+            if missing_face:
+                issues.append(f"missing {', '.join(missing_face)} for face mode")
 
         if issues:
             raise ValueError(f"Invalid input for 'ident': {'; '.join(issues)}.")
 
-    def parse_dimensions(
+    def parse_face(
         self,
         *,
         envelope_format: str | None,
-        dimensions: dict[str, Any] | None,
-    ) -> dict[str, float]:
-        dims = dimensions or {}
+        width: float | None,
+        height: float | None,
+    ) -> EnvelopeSize:
         has_format = bool(envelope_format)
-        has_any_dimensions = (
-            dims.get("length") is not None
-            or dims.get("width") is not None
-            or dims.get("height") is not None
-        )
+        has_face = width is not None or height is not None
 
-        if has_format and has_any_dimensions:
-            raise ValueError("Use either --format OR --length --width --height, not both.")
+        if has_format and has_face:
+            raise ValueError("Use either --format OR --width --height, not both.")
 
         if has_format:
             normalized = self.normalize_envelope_format(str(envelope_format))
-            return {k: float(v) for k, v in self._get_envelope_format_map()[normalized].items()}
+            return self._get_envelope_format_map()[normalized]
 
-        if dims.get("length") is None or dims.get("width") is None or dims.get("height") is None:
-            raise ValueError(
-                "Provide --format (e.g., C5) or all of --length --width --height in mm."
-            )
+        if width is None or height is None:
+            raise ValueError("Provide --format (e.g., C5) or --width and --height in mm.")
 
-        result: dict[str, float] = {
-            "length": float(dims["length"]),
-            "width": float(dims["width"]),
-            "height": float(dims["height"]),
-        }
-        if dims.get("thickness") is not None:
-            result["thickness"] = float(dims["thickness"])
-        return result
+        return EnvelopeSize(width=float(width), height=float(height))
 
-    def detect_envelope_format(self, dimensions: dict[str, float]) -> str | None:
-        length = float(dimensions["length"])
-        width = float(dimensions["width"])
-        height = float(dimensions["height"])
+    def detect_envelope_format(self, face: EnvelopeSize) -> str | None:
         for envelope_format, spec in self._get_envelope_format_map().items():
-            same_orientation = (
-                length == float(spec["length"])
-                and width == float(spec["width"])
-                and height == float(spec["height"])
-            )
-            swapped_orientation = (
-                length == float(spec["width"])
-                and width == float(spec["length"])
-                and height == float(spec["height"])
-            )
+            same_orientation = face.width == spec.width and face.height == spec.height
+            swapped_orientation = face.width == spec.height and face.height == spec.width
             if same_orientation or swapped_orientation:
                 return envelope_format
         return None
@@ -206,19 +176,20 @@ class EnvelopeResolverService:
         self,
         *,
         envelope_format: str | None = None,
-        dimensions: dict[str, Any] | None = None,
+        width: float | None = None,
+        height: float | None = None,
         weight: int,
     ) -> EnvelopeIdentity:
         from .resolution import WeightTierResolver
 
-        parsed_dimensions = self.parse_dimensions(
+        face = self.parse_face(
             envelope_format=envelope_format,
-            dimensions=dimensions,
+            width=width,
+            height=height,
         )
-        model_dimensions = Dimensions(**parsed_dimensions)
-        dimension_validation = await self.validation.validate_dimensions(model_dimensions)
-        if not dimension_validation.is_valid:
-            raise ValueError(f"Invalid dimensions: {'; '.join(dimension_validation.errors)}")
+        face_validation = await self.validation.validate_face(face)
+        if not face_validation.is_valid:
+            raise ValueError(f"Invalid envelope face: {'; '.join(face_validation.errors)}")
 
         weight_tier_id = WeightTierResolver(self.data_loader).resolve(weight)
         if not weight_tier_id:
@@ -229,9 +200,10 @@ class EnvelopeResolverService:
                 details={"weight": weight},
             )
 
-        detected_format = self.detect_envelope_format(parsed_dimensions)
+        detected_format = self.detect_envelope_format(face)
         return EnvelopeIdentity(
-            dimensions=model_dimensions,
+            width=int(face.width),
+            height=int(face.height),
             format=detected_format,
             resolution_weight=weight,
         )
@@ -407,46 +379,11 @@ class EnvelopeResolverService:
             placement=placement,
         )
 
-    def _get_envelope_format_map(self) -> dict[str, dict[str, float]]:
-        result: dict[str, dict[str, float]] = {}
+    def _get_envelope_format_map(self) -> dict[str, EnvelopeSize]:
+        result: dict[str, EnvelopeSize] = {}
         for envelope in self.data_loader.list_envelopes():
-            short_edge = min(envelope.width, envelope.height)
-            long_edge = max(envelope.width, envelope.height)
-            result[envelope.id.upper()] = {
-                "length": float(short_edge),
-                "width": float(long_edge),
-                "height": 5.0,
-            }
-        if result:
-            return result
-        for raw in self.data_loader.get_all_dimensions():
-            dimension_id = str(raw.get("id", "")).strip().upper()
-            normalized = self._normalize_data_dimension(raw)
-            if not dimension_id or normalized is None:
-                continue
-            result[dimension_id] = normalized
+            result[envelope.id.upper()] = EnvelopeSize(
+                width=float(envelope.width),
+                height=float(envelope.height),
+            )
         return result
-
-    def _normalize_data_dimension(self, raw: dict[str, Any]) -> dict[str, float] | None:
-        size = raw.get("size")
-        if not isinstance(size, dict):
-            return None
-        width = size.get("width")
-        height = size.get("height")
-        thickness = size.get("thickness")
-        if width is None or height is None or thickness is None:
-            return None
-        try:
-            width_value = float(width)
-            height_value = float(height)
-            thickness_value = float(thickness)
-        except (TypeError, ValueError):
-            return None
-
-        short_edge = min(width_value, height_value)
-        long_edge = max(width_value, height_value)
-        return {
-            "length": short_edge,
-            "width": long_edge,
-            "height": thickness_value,
-        }

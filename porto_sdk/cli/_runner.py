@@ -33,14 +33,12 @@ def main() -> None:
 
     # identify
     identify = sub.add_parser(
-        "identify", help="Identify envelope and candidate products from format/dimensions + weight"
+        "identify", help="Identify envelope from format or face width/height + weight"
     )
     identify.add_argument("--weight", type=int)
     identify.add_argument("--format")
-    identify.add_argument("--length", type=float)
     identify.add_argument("--width", type=float)
     identify.add_argument("--height", type=float)
-    identify.add_argument("--thickness", type=float)
     add_provider_flag(identify)
     add_output_flags(identify)
     identify.set_defaults(func=_commands.cmd_identify)

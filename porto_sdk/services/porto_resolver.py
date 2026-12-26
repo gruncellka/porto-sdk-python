@@ -5,10 +5,13 @@ ONE resolver architecture. No provider branching. All differences come from data
 Orchestration: restriction → zone → weight_tier → product → price → enrich.
 """
 
-from typing import Any, NoReturn
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from typing import Any, Iterator, NoReturn
 
 from pydantic import BaseModel, Field
 
+from ..catalog_time import contains, provider_date
 from ..config import CacheConfig
 from ..data.context import PostalResolutionContext
 from ..data.domain_validator import DomainIds
@@ -27,7 +30,6 @@ from ..execution import MarkType, TrackingMode
 from ..kinds import FeatureKind, ServiceKind
 from ..requires import Requirement
 from ..requires import merge as merge_requires
-from ..types import Dimensions
 from .feature_kinds import kinds_for_services
 from .mark_resolution import resolve_mark_profile_id
 from .product_option_types import ServiceOption
@@ -56,11 +58,11 @@ class ResolutionRequest(BaseModel):
     weight: int
     product_id: str | None = None
     envelope_id: str | None = None
-    dimensions: Dimensions | None = None
     delivery_preference: DeliveryPreference | None = None
     indemnity_tier: str | None = None
     services: list[ServiceKind] | None = None
     service_ids: list[str] | None = None
+    as_of: datetime | None = None
 
 
 class Porto(BaseModel):
@@ -86,6 +88,7 @@ class Porto(BaseModel):
     feature_kinds: list[FeatureKind] = Field(default_factory=list)
 
     model_config = {"arbitrary_types_allowed": True}
+
 
 class PortoResolver:
     """
@@ -179,23 +182,43 @@ class PortoResolver:
             groups.append(profile.requires)
         return merge_requires(*groups)
 
+    @contextmanager
+    def at(self, as_of: datetime | None) -> Iterator[None]:
+        """One provider date for every lookup in this call. The index stays cached."""
+        zone = self._provider_zone()
+        instant = as_of if as_of is not None else datetime.now(UTC)
+        self.data_loader.provider_date = provider_date(instant, zone)
+        try:
+            yield
+        finally:
+            self.data_loader.provider_date = None
+
+    def _provider_zone(self) -> str:
+        from .jurisdictions import JurisdictionsService
+
+        provider = self.data_loader.get_provider(self.context.provider_id)
+        country = provider.country if provider is not None else ""
+        return JurisdictionsService(self.data_loader).timezone_for_country(country or "")
+
     def resolve(self, request: ResolutionRequest) -> Porto:
-        """Unified resolution pipeline - data-driven, no provider branching"""
-        cache_key = self.cache.generate_key(self.context.provider_id, request)
+        """Unified resolution pipeline - data-driven, no provider branching.
 
-        cached = self.cache.get(cache_key)
-        if cached is not None:
-            return cached  # type: ignore[return-value]
+        The resolved Porto is not cached. The loaded catalog index is.
+        """
+        with self.at(request.as_of):
+            return self._resolve(request)
 
+    def _resolve(self, request: ResolutionRequest) -> Porto:
         envelope_id = self._envelope_id_from_request(request)
+        on = self.data_loader.provider_date
 
-        # 1. Country-level restriction facts — same payload as restrictions.check(country).
-        # Region drill-down is only via restrictions.check(country, region).
+        # 1. Country-level restriction facts — same provider date as the quote.
         destination_restrictions = for_destination(
             self.data_loader,
             request.country_code,
             None,
             provider_id=self.context.provider_id,
+            as_of=on,
         )
 
         # 2. Zone resolution
@@ -238,6 +261,10 @@ class PortoResolver:
         selected_kinds: tuple[ServiceKind, ...] = ()
         if request.product_id:
             product = self.data_loader.get_product(request.product_id)
+            if product is not None and not contains(
+                on, product.effective_from, product.effective_to
+            ):
+                product = None
             if not product:
                 raise_product_not_found(
                     f"Invalid product_id={request.product_id} for zone={zone.id}, weight_tier={weight_tier_id}",
@@ -407,21 +434,11 @@ class PortoResolver:
             service_ids=tuple(mapped_service_ids),
             feature_kinds=kinds_for_services(self.data_loader, mapped_service_ids),
         )
-
-        self.cache.set(cache_key, porto)
         return porto
 
     def _envelope_id_from_request(self, request: ResolutionRequest) -> str | None:
         if request.envelope_id:
             return request.envelope_id.strip()
-        dims = request.dimensions
-        if dims is None:
-            return None
-        for envelope in self.data_loader.list_envelopes():
-            same = dims.length == envelope.width and dims.width == envelope.height
-            swapped = dims.length == envelope.height and dims.width == envelope.width
-            if same or swapped:
-                return str(envelope.id)
         return None
 
     def _resolve_zone(self, country_code: str) -> dict[str, Any]:
@@ -548,8 +565,10 @@ class PortoResolver:
     def get_product(self, product_id: str) -> PortoProduct | None:
         return self.catalog.get_product(product_id)
 
-    def get_product_constraints(self, product_id: str) -> dict[str, Any]:
-        return self.catalog.get_product_constraints(product_id)
+    def get_product_constraints(
+        self, product_id: str, zone_id: str | None = None
+    ) -> dict[str, Any]:
+        return self.catalog.get_product_constraints(product_id, zone_id)
 
     def get_graph(self) -> dict[str, Any]:
         return self.catalog.get_graph()

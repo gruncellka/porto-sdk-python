@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
+from ..catalog_time import contains
 from .porto_resolver import PortoResolver
 from .product_option_types import (
     Estimate,
@@ -62,6 +64,23 @@ def list_product_options(
     country_code: str,
     weight: int,
     envelope_id: str | None = None,
+    as_of: datetime | None = None,
+) -> list[ProductOption]:
+    with resolver.at(as_of):
+        return _list_product_options(
+            resolver,
+            country_code=country_code,
+            weight=weight,
+            envelope_id=envelope_id,
+        )
+
+
+def _list_product_options(
+    resolver: PortoResolver,
+    *,
+    country_code: str,
+    weight: int,
+    envelope_id: str | None,
 ) -> list[ProductOption]:
     zone = resolver.resolve_zone(country_code.strip().upper())
     weight_tier_id = resolver.weight_tier_resolver.resolve(weight)
@@ -73,16 +92,20 @@ def list_product_options(
     options: list[ProductOption] = []
 
     for product in resolver.list_products():
-        constraints = resolver.get_product_constraints(product.id)
+        constraints = resolver.get_product_constraints(product.id, zone.id)
         allowed = list(constraints.get("allowed_envelope_ids") or [])
         if not _product_allowed_for_envelope(allowed, envelope_id):
             continue
         if not product_resolver.is_valid_combination(product.id, zone.id, weight_tier_id):
             continue
+        if not contains(resolver.data_loader.provider_date, product.effective_from, product.effective_to):
+            continue
 
         pricing = resolver.get_price_by_product_zone_weight_tier(
             product.id, zone.id, weight_tier_id
         )
+        if pricing is None:
+            continue
         facts = product_resolver.candidate_facts(product, zone.id)
         max_weight = constraints.get("max_weight")
 
@@ -106,7 +129,73 @@ def list_product_options(
     return options
 
 
+def list_provider_products(
+    resolver: PortoResolver,
+    *,
+    country_code: str | None = None,
+    as_of: datetime | None = None,
+) -> list[ProductOption]:
+    with resolver.at(as_of):
+        return _list_provider_products(resolver, country_code=country_code)
+
+
+def _list_provider_products(
+    resolver: PortoResolver,
+    *,
+    country_code: str | None,
+) -> list[ProductOption]:
+    zone = resolver.resolve_zone(country_code.strip().upper()) if country_code else None
+    provider_id = resolver.context.provider_id
+    on = resolver.data_loader.price_date()
+    rows: list[ProductOption] = []
+    for product in resolver.list_products():
+        if not contains(on, product.effective_from, product.effective_to):
+            continue
+        if zone is not None and zone.id not in product.zones:
+            continue
+        constraints = resolver.get_product_constraints(product.id, zone.id if zone else None)
+        rows.append(
+            ProductOption(
+                id=product.id,
+                provider_id=provider_id,
+                name=product.name,
+                allowed_envelope_ids=list(constraints.get("allowed_envelope_ids") or []),
+                mark_type=product.mark_type,
+                tracking=product.tracking,
+                max_weight=(
+                    int(constraints["max_weight"])
+                    if constraints.get("max_weight") is not None
+                    else None
+                ),
+                currency=_provider_currency(resolver),
+                services=(
+                    resolver.list_service_options_for_product_zone(product.id, zone.id)
+                    if zone
+                    else []
+                ),
+            )
+        )
+    return rows
+
+
 def estimate_for_product(
+    resolver: PortoResolver,
+    *,
+    product_id: str,
+    country_code: str,
+    weight: int,
+    as_of: datetime | None = None,
+) -> Estimate:
+    with resolver.at(as_of):
+        return _estimate_for_product(
+            resolver,
+            product_id=product_id,
+            country_code=country_code,
+            weight=weight,
+        )
+
+
+def _estimate_for_product(
     resolver: PortoResolver,
     *,
     product_id: str,

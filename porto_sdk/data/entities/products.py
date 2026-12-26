@@ -37,7 +37,6 @@ class PortoProduct:
     name: str
     envelope_ids: list[str] = field(default_factory=list)
     zones: list[str] = field(default_factory=list)
-    weight_tier: str | None = None
     effective_from: str | None = None
     effective_to: str | None = None
     provider_mappings: dict[str, dict[str, Any]] | None = None
@@ -121,7 +120,6 @@ class ProductsLoader(BaseEntityLoader):
                     name=p["name"],
                     envelope_ids=list(envelope_ids),
                     zones=list(zones),
-                    weight_tier=p.get("weight_tier"),
                     effective_from=p.get("effective_from"),
                     effective_to=p.get("effective_to"),
                     provider_mappings=p.get("provider_mappings"),

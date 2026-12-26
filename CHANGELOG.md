@@ -2,6 +2,20 @@
 
 [Unreleased]
 
+### Added
+
+- `as_of` on `resolve`, `price`, `options`, `estimate`, and `products` is one aware instant; the provider zone turns it into the provider date.
+- `products()` lists live catalog rows. `max_weight` follows live priced graph tiers. `envelopes.match` is public.
+- Public `Dimensions` and `resolve` dimensions leave the SDK. Identify takes envelope `format` or face `width`/`height`. `ProductOption.format` and `Porto.format` are gone.
+- Unused `rules.json` loader helpers leave with the Swiss thickness surcharge. Published catalogs that still ship `provider_rules` load without applying them.
+- Heavy `mark_order` skips a catalog product that is not live on the provider date. Dated quote and service-price unit tests pin 2026-12-31.
+- Dated wire unit tests read Internetmarke codes from the installed catalog graph.
+- Loader, quote, envelope, and wire unit tests read the installed catalog instead of copying catalog JSON.
+
+### Changed
+
+- Resolve keeps a graph candidate only when a price period contains that date. Quotes are not cached, and one provider loader is reused. `mark()` prices the purchase at now. porto-data `>=0.7.0,<1.0.0`.
+
 ## 0.2.0 - 2026-11-04
 
 ### Added

@@ -15,6 +15,8 @@ pip install gruncellka-porto-sdk
 
 `porto-data` ships as a runtime dependency (products, pricing, restrictions, formats). You do not install it separately.
 
+`resolve`, `price`, `options`, and `estimate` take one optional `as_of` instant. The provider zone turns that instant into a provider date. Catalog intervals are half-open on that date.
+
 ## Quick start
 
 `PortoClient` is the entry point. `client.provider(...)` returns a `ProviderClient` for one postal operator. `options()`, `resolve()`, `price()`, and `restrictions.check()` need no credentials. `mark()` does.
@@ -129,7 +131,7 @@ Restrictions(
 
 ## Mark
 
-`mark()` uses the resolved Porto and does not re-price it.
+`mark()` uses the resolved Porto product, zone, and services, then prices the purchase at now.
 
 The **provider** is the operator you chose. A **wire** is the execution integration (for example Internetmarke). Adapters stay internal — omit `wire` when the default integration applies. Pass credentials per call on `ExecutionParameters`; per-call values override runtime defaults.
 

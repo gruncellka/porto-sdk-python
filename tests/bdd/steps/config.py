@@ -48,12 +48,23 @@ def _validation_result_from_error(exc: Exception) -> ValidationResult:
 def _sample_porto(context):
     client = bound(context)
     home = provider_home_country(context)
+    as_of = context.get("as_of")
     try:
-        return client.resolve(country_code=home, weight=20, product_id=context.get("product_id"))
+        return client.resolve(
+            country_code=home,
+            weight=20,
+            product_id=context.get("product_id"),
+            as_of=as_of,
+        )
     except PortoError:
-        options = client.options(country_code=home, weight=20)
+        options = client.options(country_code=home, weight=20, as_of=as_of)
         assert options, f"no product options for {home}"
-        return client.resolve(country_code=home, weight=20, product_id=options[0].id)
+        return client.resolve(
+            country_code=home,
+            weight=20,
+            product_id=options[0].id,
+            as_of=as_of,
+        )
 
 
 @given("I have porto-data available")

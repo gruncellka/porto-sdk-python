@@ -32,7 +32,9 @@ class PortoCatalog:
     def get_product(self, product_id: str) -> PortoProduct | None:
         return self._loader.get_product(product_id)
 
-    def get_product_constraints(self, product_id: str) -> dict[str, Any]:
+    def get_product_constraints(
+        self, product_id: str, zone_id: str | None = None
+    ) -> dict[str, Any]:
         product = self._loader.get_product(product_id)
         if product is None:
             raise_data_not_found(
@@ -40,28 +42,33 @@ class PortoCatalog:
                 entity_id=product_id,
             )
             raise AssertionError("unreachable")
-        tier = (
-            self._loader.get_weight_tier(product.weight_tier) if product.weight_tier else None
-        )
-        max_weight = tier.max_weight if tier else None
-        if max_weight is None:
-            links = getattr(self._loader.resolution_graph, "links", {}) or {}
-            link = links.get(product.id) if isinstance(links, dict) else None
-            tier_ids: list[Any] = []
-            if isinstance(link, dict):
-                tier_ids = link.get("weight_tiers") or []
-            max_seen = 0
-            for tier_id in tier_ids:
-                wt = self._loader.get_weight_tier(tier_id)
-                if wt is not None and getattr(wt, "max_weight", 0) > max_seen:
-                    max_seen = wt.max_weight
-            max_weight = max_seen if max_seen > 0 else None
+        max_weight = self._live_max_weight(product, zone_id)
         return {
             "product_id": product.id,
             "allowed_envelope_ids": list(product.envelope_ids),
             "min_weight": 0,
             "max_weight": max_weight,
         }
+
+    def _live_max_weight(self, product: PortoProduct, zone_id: str | None) -> int | None:
+        links = getattr(self._loader.resolution_graph, "links", {}) or {}
+        link = links.get(product.id) if isinstance(links, dict) else None
+        tier_ids: list[Any] = []
+        if isinstance(link, dict):
+            tier_ids = link.get("weight_tiers") or []
+        zones = [zone_id] if zone_id else list(product.zones)
+        max_seen = 0
+        for zone in zones:
+            for tier_id in tier_ids:
+                price = self.get_price_by_product_zone_weight_tier(
+                    product.id, zone, str(tier_id)
+                )
+                if price is None:
+                    continue
+                wt = self._loader.get_weight_tier(str(tier_id))
+                if wt is not None and wt.max_weight > max_seen:
+                    max_seen = wt.max_weight
+        return max_seen if max_seen > 0 else None
 
     def get_graph(self) -> dict[str, Any]:
         graph = self._loader.resolution_graph

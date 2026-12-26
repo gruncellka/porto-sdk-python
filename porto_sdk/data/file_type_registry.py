@@ -10,7 +10,9 @@ if TYPE_CHECKING:
     from .loader import PortoDataLoader
 
 # file_type values that are validated but have no entity payload to load
-_SKIP_FILE_TYPES = frozenset({"graph", "execution", "integrations", "integration"})
+_SKIP_FILE_TYPES = frozenset(
+    {"graph", "execution", "integrations", "integration", "provider_rules"}
+)
 
 
 @dataclass
@@ -43,7 +45,6 @@ class FileTypeRegistry:
             "providers": loader._providers_loader.load,
             "markets": loader._markets_loader.load,
             "jurisdictions": loader._jurisdictions_loader.load,
-            "provider_rules": loader._rules_loader.load,
         }
 
     def dispatch(self, file_type: str, data: dict[str, Any]) -> _DispatchResult:

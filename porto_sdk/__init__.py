@@ -60,7 +60,6 @@ from .services.restrictions import (
 from .states import CapabilityState
 from .types import (
     Address,
-    Dimensions,
     OccurredKind,
     PortoStatus,
     TrackingEvent,
@@ -75,7 +74,6 @@ __all__ = [
     "Balance",
     "CacheConfig",
     "CapabilityState",
-    "Dimensions",
     "DeliveryHint",
     "EnvelopeGeometry",
     "EnvelopeIdentity",

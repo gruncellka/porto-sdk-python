@@ -17,6 +17,7 @@ def list_product_options_step(context):
         country_code=context.get("destination_country", "DE"),
         weight=context.get("letter_weight", 20),
         envelope_id=context.get("envelope_id"),
+        as_of=context.get("as_of"),
     )
     context["product_options"] = options
 
@@ -96,3 +97,33 @@ def resolve_using_discovered_service(product_id, service_id, context):
 def product_options_non_empty(context):
     options = context.get("product_options") or []
     assert len(options) > 0
+
+
+@when(parsers.parse('I list catalog products for country "{country_code}"'))
+def list_catalog_products(country_code, context):
+    client = context["client"]
+    context["catalog_products"] = bound_provider(
+        client, context.get("provider_id", "deutschepost")
+    ).products(country_code=country_code, as_of=context.get("as_of"))
+
+
+def _catalog_by_id(context, product_id: str):
+    for row in context.get("catalog_products") or []:
+        if row.id == product_id:
+            return row
+    return None
+
+
+@then(parsers.parse('catalog products should include "{product_id}"'))
+def catalog_products_include(product_id, context):
+    assert _catalog_by_id(context, product_id) is not None
+
+
+@then(parsers.parse('catalog products should not include "{product_id}"'))
+def catalog_products_exclude(product_id, context):
+    assert _catalog_by_id(context, product_id) is None
+
+
+@when(parsers.parse('I match envelope "{envelope_id}" to product "{product_id}"'))
+def match_envelope(envelope_id, product_id, context):
+    context["match"] = context["client"].envelopes.match(envelope_id, product_id)

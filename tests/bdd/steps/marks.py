@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
 from pytest_bdd import given, parsers, then, when
 
 from porto_sdk.execution import PortoMarkRequest, build_porto_mark
 from porto_sdk.requires import ADDRESS, RECIPIENT, SENDER
 from porto_sdk.types import Address
 from tests.bdd.steps.async_util import run_async
-from tests.bdd.steps.helpers import public_resolve
+from tests.bdd.steps.helpers import bound, country_from_context, public_resolve, weight_from_context
 from tests.support.addresses import licko_recipient, licko_sender
 from tests.support.bound_provider import bound_provider
 from tests.support.paid_many_artifacts import persist_paid_many_artifacts
@@ -198,6 +199,19 @@ def _resolve_roles(context) -> tuple[Address | None, Address | None]:
     if "sender" in context or "recipient" in context:
         return _as_address(context.get("sender")), _as_address(context.get("recipient"))
     return None, None
+
+
+@given("the catalog product is live")
+def catalog_product_live(context):
+    product_id = context.get("product_id")
+    if not product_id:
+        pytest.skip("no catalog product id")
+    rows = bound(context).options(
+        country_code=country_from_context(context),
+        weight=weight_from_context(context),
+    )
+    if not any(row.id == product_id for row in rows):
+        pytest.skip(f"{product_id} is not live on the provider date")
 
 
 @given("a resolved stamp Porto")

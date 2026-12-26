@@ -124,6 +124,7 @@ class PortoExecution:
             role="recipient",
         )
         service_ids = list(porto.service_ids)
+        total_minor = self._purchase_amount(porto)
         binding = self._binding.bind(
             wire=self._adapter.wire_id,
             product_id=porto.product.id,
@@ -137,8 +138,6 @@ class PortoExecution:
             else self.data_loader.get_default_mark_profile()
         )
         allowed = list(profile.mime_types) if profile else ["image/png", "application/pdf"]
-
-        total_minor = int(porto.amount)
 
         adapter_request = MarkRequest(
             destination=recipient,
@@ -161,6 +160,33 @@ class PortoExecution:
             tracking=normalize_tracking_mode(getattr(porto.product, "tracking", None)),
             resolved_product=porto.product,
         )
+
+    def _purchase_amount(self, porto) -> int:
+        """Price the mark at now. A stored quote amount is not reused."""
+        from .resolution.quote import compose_quote
+
+        if self._resolver is None:
+            return int(porto.amount)
+        with self._resolver.at(None):
+            pricing = self.data_loader.get_price_by_product_zone_weight_tier(
+                porto.product.id, porto.zone.id, porto.weight_tier.id
+            )
+            if pricing is None:
+                raise PortoError(
+                    "No current price for this mark",
+                    PortoErrorCode.PORTO_PRICE_NOT_FOUND,
+                    status_code=422,
+                    retryable=False,
+                )
+            quote = compose_quote(
+                product_id=porto.product.id,
+                product_amount=pricing.price,
+                zone_id=porto.zone.id,
+                weight_tier_id=porto.weight_tier.id,
+                service_ids=list(porto.service_ids),
+                lookup_service_price=self.data_loader.get_service_price,
+            )
+        return int(quote.amount)
 
     async def _one(
         self,

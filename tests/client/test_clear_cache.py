@@ -27,8 +27,8 @@ def test_clear_cache_clears_all_shared_resolvers(porto_data_path: str) -> None:
 
     de._resolver.resolve(ResolutionRequest(country_code="DE", weight=20))
     ch._resolver.resolve(ResolutionRequest(country_code="CH", weight=20))
-    assert de._resolver.get_cache_stats()["size"] >= 1
-    assert ch._resolver.get_cache_stats()["size"] >= 1
+    assert de._resolver.get_cache_stats()["size"] == 0
+    assert ch._resolver.get_cache_stats()["size"] == 0
 
     client.clear_cache()
 

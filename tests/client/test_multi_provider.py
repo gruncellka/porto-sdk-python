@@ -3,6 +3,7 @@ Multi-provider SDK tests - ONE resolver, provider-native outputs, no provider br
 """
 
 import inspect
+from datetime import UTC, datetime
 
 import pytest
 
@@ -131,6 +132,7 @@ class TestPortoResolver:
             ResolutionRequest(
                 country_code="DE",
                 weight=501,
+                as_of=datetime(2026, 12, 31, 12, tzinfo=UTC),
             )
         )
         assert resolved.product.id == "maxibrief"
@@ -142,6 +144,7 @@ class TestPortoResolver:
             ResolutionRequest(
                 country_code="FR",
                 weight=501,
+                as_of=datetime(2026, 12, 31, 12, tzinfo=UTC),
             )
         )
         assert resolved.product.id == "maxibrief"
@@ -154,6 +157,7 @@ class TestPortoResolver:
             ResolutionRequest(
                 country_code="FR",
                 weight=1001,
+                as_of=datetime(2026, 12, 31, 12, tzinfo=UTC),
             )
         )
         assert resolved.product.id == "maxibrief_ausland"

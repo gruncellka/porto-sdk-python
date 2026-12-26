@@ -40,6 +40,7 @@ class ExecutionBinding:
             product_id=product_id,
             zone_id=zone_id,
             service_ids=service_ids,
+            on=self._loader.price_date(),
         )
 
     def resolve_mark_profile_id(

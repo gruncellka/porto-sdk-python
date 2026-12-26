@@ -17,6 +17,7 @@ def resolve_wire_code(
     product_id: str,
     zone_id: str,
     service_ids: list[str] | None = None,
+    on: object | None = None,
 ) -> WireCode:
     """Look up adapter catalog code for product × zone × optional services."""
     wire_entry = wire_edges.get(wire)
@@ -66,12 +67,12 @@ def resolve_wire_code(
         service_map = zone_entry.get("services") or {}
         if isinstance(service_map, dict):
             for service_id in service_ids:
-                candidate = service_map.get(service_id)
+                candidate = _wire_on(service_map.get(service_id), on)
                 if candidate is not None:
                     wire_code = candidate
 
     if wire_code is None:
-        wire_code = zone_entry.get("base")
+        wire_code = _wire_on(zone_entry.get("base"), on)
 
     if wire_code is None:
         raise PortoError(
@@ -89,3 +90,25 @@ def resolve_wire_code(
         )
 
     return wire_code
+
+
+def _wire_on(raw: Any, on: object | None) -> WireCode | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        if isinstance(raw, (int, str)):
+            return raw
+        return None
+    from datetime import date
+
+    from ..catalog_time import contains
+
+    day = on if isinstance(on, date) else None
+    for period in raw:
+        if not isinstance(period, dict):
+            continue
+        if contains(day, period.get("effective_from"), period.get("effective_to")):
+            code = period.get("code")
+            if isinstance(code, (int, str)):
+                return code
+    return None
