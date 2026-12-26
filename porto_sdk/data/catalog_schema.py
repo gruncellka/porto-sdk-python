@@ -8,7 +8,7 @@ from ..errors import ConfigurationError, PortoErrorCode
 
 # Mirrors SDK manifest range for gruncellka-porto-data (>=min,<max_exclusive).
 SUPPORTED_PORTO_DATA_VERSION_MIN = "0.7.0"
-SUPPORTED_PORTO_DATA_VERSION_MAX_EXCLUSIVE = "2.0.0"
+SUPPORTED_PORTO_DATA_VERSION_MAX_EXCLUSIVE = "1.0.0"
 
 
 def _parse_semver(version: str) -> tuple[int, int, int] | None:

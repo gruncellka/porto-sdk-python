@@ -29,28 +29,20 @@ from .integrations.registry import (
 async def cmd_identify(args: argparse.Namespace) -> None:
     ensure_required_flags(args, "identify", [("weight", "--weight")])
     if not getattr(args, "format", None) and not any(
-        getattr(args, dim, None) is not None for dim in ("length", "width", "height")
+        getattr(args, dim, None) is not None for dim in ("width", "height")
     ):
-        raise SystemExit("identify requires --format and/or dimensions")
+        raise SystemExit("identify requires --format or --width and --height")
     client = build_cli_client(args)
-    dimensions = None
-    if any(
-        getattr(args, dim, None) is not None for dim in ("length", "width", "height", "thickness")
-    ):
-        dimensions = {
-            "length": getattr(args, "length", None),
-            "width": getattr(args, "width", None),
-            "height": getattr(args, "height", None),
-            "thickness": getattr(args, "thickness", None),
-        }
     result = await client.envelopes.identify(
         envelope_format=getattr(args, "format", None),
-        dimensions=dimensions,
+        width=getattr(args, "width", None),
+        height=getattr(args, "height", None),
         weight=int(args.weight),
     )
     print_output(
         {
-            "dimensions": result.dimensions,
+            "width": result.width,
+            "height": result.height,
             "format": result.format,
             "resolution_weight": result.resolution_weight,
         },

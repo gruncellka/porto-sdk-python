@@ -9,7 +9,6 @@ from pathlib import Path
 from porto_sdk import PortoClient, PortoConfig
 from porto_sdk.config import ProviderRuntimeConfig
 from porto_sdk.services.execution_binding import ExecutionBinding
-from porto_sdk.types import Dimensions
 
 close = "2026-12-31"
 next = "2027-01-01"
@@ -140,28 +139,6 @@ def test_envelope_match_is_public(porto_data_path: str) -> None:
     )
     match = client.envelopes.match("C5", "grossbrief")
     assert match.kind == "strict_match"
-
-
-def test_supplied_thickness_does_not_change_resolve(porto_data_path: str) -> None:
-    bound = _provider(porto_data_path)
-    omitted = bound.resolve(country_code="DE", weight=20)
-    supplied = bound.resolve(
-        country_code="DE",
-        weight=20,
-        dimensions=Dimensions(length=220, width=110, height=110, thickness=25),
-    )
-    assert omitted.product.id == "standardbrief"
-    assert supplied.product.id == "standardbrief"
-    swiss = _provider(porto_data_path, "swisspost")
-    swiss_porto = swiss.resolve(
-        country_code="CH",
-        weight=20,
-        product_id="a_post_standardbrief",
-        dimensions=Dimensions(length=220, width=110, height=25, thickness=25),
-        as_of=datetime.fromisoformat("2026-06-01T12:00:00+00:00"),
-    )
-    assert swiss_porto.product.id == "a_post_standardbrief"
-    assert swiss_porto.service_ids == ()
 
 
 def test_wire_codes_follow_provider_date(porto_data_path: str) -> None:

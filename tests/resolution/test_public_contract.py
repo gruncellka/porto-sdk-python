@@ -77,7 +77,7 @@ class TestServiceKindBinding:
             bound_provider(client).resolve(
                 country_code="DE",
                 weight=20,
-                services=["thickness"],
+                services=["tracking"],
             )
         assert exc.value.code == PortoErrorCode.PORTO_SERVICE_UNSUPPORTED
 

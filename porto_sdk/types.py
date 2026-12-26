@@ -9,20 +9,6 @@ from pydantic import BaseModel, Field, field_validator
 from .statuses import PortoStatus
 
 
-class Dimensions(BaseModel):
-    """Physical dimensions in mm. Provider-specific limits live in porto-data."""
-
-    length: int = Field(ge=1, le=2000, description="Length in mm")
-    width: int = Field(ge=1, le=2000, description="Width in mm")
-    height: int = Field(ge=0, le=2000, description="Height in mm")
-    thickness: int | None = Field(None, ge=0, le=2000, description="Thickness in mm (optional)")
-
-    model_config = {
-        "extra": "forbid",  # Reject extra fields for safety
-        "validate_assignment": True,
-    }
-
-
 class Address(BaseModel):
     """Address model. Jurisdiction forms are validated in AddressResolver; provider wire ACL in adapters.
 

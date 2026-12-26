@@ -59,9 +59,9 @@ def test_can_feature_kind_not_catalog_id(client) -> None:
 @pytest.mark.offline
 def test_explicit_kind_with_no_catalog_or_product_match_is_unsupported(client) -> None:
     with pytest.raises(PortoError) as exc:
-        bound_provider(client).resolve(country_code="DE", weight=20, services=["thickness"])
+        bound_provider(client).resolve(country_code="DE", weight=20, services=["tracking"])
     assert exc.value.code == PortoErrorCode.PORTO_SERVICE_UNSUPPORTED
-    assert exc.value.details["kind"] == "thickness"
+    assert exc.value.details["kind"] == "tracking"
 
 
 @pytest.mark.offline

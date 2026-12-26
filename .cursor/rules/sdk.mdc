@@ -15,7 +15,7 @@ Multi-provider postal SDK: porto-data → resolution → adapters. Provider diff
 4. Adapters (`porto_sdk/adapters/`) — HTTP, auth, error map; take resolved input, return `PortoMark`.
 5. No provider name literals in `services/` or `services/resolution/` (tests enforce).
 
-Public verbs on `ProviderClient`: `resolve` / `price` / `mark` / `prepare` / `bytes` / `options` / `estimate` / `advise` / `can` / `wallet`. Envelope `identify` stays on `client.envelopes`.
+Public verbs on `ProviderClient`: `resolve` / `price` / `mark` / `options` / `products` / `can` / `wallet`. Envelope `identify` and `match` stay on `client.envelopes`. `as_of` is one aware instant. Resolve ignores pack thickness.
 
 Do not invent catalog fields in SDK loaders — copy JSON only.
 

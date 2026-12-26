@@ -30,7 +30,6 @@ from ..execution import MarkType, TrackingMode
 from ..kinds import FeatureKind, ServiceKind
 from ..requires import Requirement
 from ..requires import merge as merge_requires
-from ..types import Dimensions
 from .feature_kinds import kinds_for_services
 from .mark_resolution import resolve_mark_profile_id
 from .product_option_types import ServiceOption
@@ -59,7 +58,6 @@ class ResolutionRequest(BaseModel):
     weight: int
     product_id: str | None = None
     envelope_id: str | None = None
-    dimensions: Dimensions | None = None
     delivery_preference: DeliveryPreference | None = None
     indemnity_tier: str | None = None
     services: list[ServiceKind] | None = None
@@ -441,14 +439,6 @@ class PortoResolver:
     def _envelope_id_from_request(self, request: ResolutionRequest) -> str | None:
         if request.envelope_id:
             return request.envelope_id.strip()
-        dims = request.dimensions
-        if dims is None:
-            return None
-        for envelope in self.data_loader.list_envelopes():
-            same = dims.length == envelope.width and dims.width == envelope.height
-            swapped = dims.length == envelope.height and dims.width == envelope.width
-            if same or swapped:
-                return str(envelope.id)
         return None
 
     def _resolve_zone(self, country_code: str) -> dict[str, Any]:

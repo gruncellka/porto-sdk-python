@@ -35,9 +35,6 @@ def _fake_data_loader():
         def list_envelopes(self):
             return list(envelopes)
 
-        def get_all_dimensions(self):
-            return []
-
         def get_all_products(self):
             return []
 
@@ -106,7 +103,7 @@ def test_porto_resolver_resolution_wraps_porto() -> None:
 @pytest.mark.offline
 def test_envelope_resolver_policy_formats_exist_in_loaded_dimensions() -> None:
     class _Validation:
-        async def validate_dimensions(self, _dimensions):
+        async def validate_face(self, _face):
             return ValidationResult(is_valid=True, errors=[], warnings=[])
 
     service = EnvelopeResolverService(_Validation(), _fake_data_loader())  # type: ignore[arg-type]
@@ -118,9 +115,10 @@ def test_envelope_resolver_policy_formats_exist_in_loaded_dimensions() -> None:
 @pytest.mark.offline
 def test_envelope_resolver_supports_formats_loaded_from_porto_data() -> None:
     class _Validation:
-        async def validate_dimensions(self, _dimensions):
+        async def validate_face(self, _face):
             return ValidationResult(is_valid=True, errors=[], warnings=[])
 
     service = EnvelopeResolverService(_Validation(), _fake_data_loader())  # type: ignore[arg-type]
-    parsed = service.parse_dimensions(envelope_format="B4", dimensions=None)
-    assert parsed["height"] == 5.0
+    parsed = service.parse_face(envelope_format="B4", width=None, height=None)
+    assert parsed.width == 353
+    assert parsed.height == 250

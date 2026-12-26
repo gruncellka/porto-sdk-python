@@ -131,7 +131,7 @@ Restrictions(
 
 ## Mark
 
-`mark()` uses the resolved Porto and does not re-price it.
+`mark()` uses the resolved Porto product, zone, and services, then prices the purchase at now.
 
 The **provider** is the operator you chose. A **wire** is the execution integration (for example Internetmarke). Adapters stay internal — omit `wire` when the default integration applies. Pass credentials per call on `ExecutionParameters`; per-call values override runtime defaults.
 

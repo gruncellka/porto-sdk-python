@@ -9,7 +9,6 @@ from typing import Protocol
 
 from ...config import CacheConfig
 from ...kinds import ServiceKind
-from ...types import Dimensions
 from .types import DeliveryPreference
 
 
@@ -18,7 +17,6 @@ class ResolutionCacheKeyRequest(Protocol):
     weight: int
     product_id: str | None
     envelope_id: str | None
-    dimensions: Dimensions | None
     delivery_preference: DeliveryPreference | None
     indemnity_tier: str | None
     services: list[ServiceKind] | None
@@ -52,15 +50,9 @@ class ResolutionCache:
         envelope = request.envelope_id or ""
         kinds = _sorted_csv(list(request.services) if request.services else None)
         pins = _sorted_csv(request.service_ids)
-        dims = ""
-        if request.dimensions is not None:
-            dims = (
-                f"{request.dimensions.length}x{request.dimensions.width}x"
-                f"{request.dimensions.height}"
-            )
         return (
             f"resolve:{provider_id}:{request.country_code}:{request.weight}:"
-            f"{product_id}:{envelope}:{dims}:{preference}:{indemnity}:{kinds}:{pins}"
+            f"{product_id}:{envelope}:{preference}:{indemnity}:{kinds}:{pins}"
         )
 
     def get(self, key: str) -> object | None:

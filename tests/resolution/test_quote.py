@@ -58,7 +58,6 @@ async def test_prepare_value_equals_porto_amount(client) -> None:
         envelope_id="DL",
         services=["registered"],
         service_ids=["einschreiben"],
-        as_of=AS_OF,
     )
     prepared = await bound._prepare(PortoMarkRequest(porto=porto))
     assert prepared.request.value == porto.amount

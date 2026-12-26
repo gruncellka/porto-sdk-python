@@ -8,8 +8,9 @@ Implements SOLID principles:
 """
 
 from ..data.domain_validator import DomainIds
+from ..envelopes.types import EnvelopeSize
 from ..errors import PortoError, PortoErrorCode
-from ..types import Address, Dimensions, ValidationResult
+from ..types import Address, ValidationResult
 from .address import AddressResolver
 from .porto_resolver import PortoResolver
 
@@ -35,15 +36,15 @@ class LetterValidationService:
             check_sanctions=check_sanctions,
         )
 
-    async def validate_dimensions(self, dimensions: Dimensions) -> ValidationResult:
+    async def validate_face(self, face: EnvelopeSize) -> ValidationResult:
         errors: list[str] = []
         warnings: list[str] = []
 
-        if dimensions.length < 1 or dimensions.width < 1:
-            errors.append("Length and width must be positive")
+        if face.width < 1 or face.height < 1:
+            errors.append("Width and height must be positive")
 
-        if dimensions.width > 0:
-            aspect_ratio = dimensions.length / dimensions.width
+        if face.height > 0:
+            aspect_ratio = max(face.width, face.height) / min(face.width, face.height)
             if aspect_ratio < 1.0 or aspect_ratio > 2.0:
                 warnings.append(
                     f"Unusual aspect ratio ({aspect_ratio:.2f}); "
@@ -86,8 +87,8 @@ class LetterValidationService:
                 matching.append(p)
         return matching
 
-    def identify_candidate_products(self, dimensions: Dimensions, weight: int) -> list[str]:
-        """Envelope-based identify: product ids matching dimensions + weight."""
+    def identify_candidate_products(self, face: EnvelopeSize, weight: int) -> list[str]:
+        """Envelope-based identify: product ids matching face + weight."""
         max_weight = self._max_weight()
         if weight > max_weight:
             raise PortoError(
@@ -97,8 +98,8 @@ class LetterValidationService:
                 details={"weight": weight, "max_weight": max_weight},
             )
         dimension_products = self._find_products_by_dimensions(
-            dimensions.length,
-            dimensions.width,
+            int(face.width),
+            int(face.height),
         )
         weight_products = self._find_products_by_weight(weight)
         dim_ids = {p.id for p in dimension_products}
