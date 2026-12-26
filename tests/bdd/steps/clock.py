@@ -23,8 +23,8 @@ def provider_date_is(expected: str, context):
     assert context["provider_date"].isoformat() == expected
 
 
-@given(parsers.parse('the reference instant is "{instant}"'))
-def reference_instant(instant: str, context):
+@given(parsers.parse('the as-of instant is "{instant}"'))
+def as_of_instant(instant: str, context):
     context["as_of"] = datetime.fromisoformat(instant.replace("Z", "+00:00"))
 
 

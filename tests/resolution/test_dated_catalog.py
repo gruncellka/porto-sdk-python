@@ -43,17 +43,30 @@ def _live(period: dict, on: str) -> bool:
     return not (end and on >= end)
 
 
-def _wire_base(path: str, product_id: str, zone_id: str, on: str):
-    graph = _json(path, "providers", "deutschepost", "graph.json")
-    edges = graph.get("edges") or graph
-    wire = ((edges.get("wire") or {}).get("internetmarke") or {}).get(product_id) or {}
-    raw = (wire.get(zone_id) or {}).get("base")
+def _wire_code(raw, on: str):
     if not isinstance(raw, list):
         return raw
     for period in raw:
         if _live(period, on):
             return period.get("code")
     return None
+
+
+def _wire_entry(path: str, product_id: str, zone_id: str) -> dict:
+    graph = _json(path, "providers", "deutschepost", "graph.json")
+    edges = graph.get("edges") or graph
+    wire = ((edges.get("wire") or {}).get("internetmarke") or {}).get(product_id) or {}
+    entry = wire.get(zone_id) or {}
+    return entry if isinstance(entry, dict) else {}
+
+
+def _wire_base(path: str, product_id: str, zone_id: str, on: str):
+    return _wire_code(_wire_entry(path, product_id, zone_id).get("base"), on)
+
+
+def _wire_service(path: str, product_id: str, zone_id: str, service_id: str, on: str):
+    services = _wire_entry(path, product_id, zone_id).get("services") or {}
+    return _wire_code(services.get(service_id), on)
 
 
 def test_options_max_weight_follows_live_price_tiers(porto_data_path: str) -> None:
@@ -156,6 +169,26 @@ def test_wire_codes_follow_provider_date(porto_data_path: str) -> None:
     )
     assert before == _wire_base(porto_data_path, "grossbrief", "world", close)
     assert after == _wire_base(porto_data_path, "grossbrief", "world", next)
+    loader.provider_date = date.fromisoformat(close)
+    before_service = binding.resolve_wire_code(
+        wire="internetmarke",
+        product_id="grossbrief",
+        zone_id="world",
+        service_ids=["einschreiben"],
+    )
+    loader.provider_date = date.fromisoformat(next)
+    after_service = binding.resolve_wire_code(
+        wire="internetmarke",
+        product_id="grossbrief",
+        zone_id="world",
+        service_ids=["einschreiben"],
+    )
+    assert before_service == _wire_service(
+        porto_data_path, "grossbrief", "world", "einschreiben", close
+    )
+    assert after_service == _wire_service(
+        porto_data_path, "grossbrief", "world", "einschreiben", next
+    )
     products = _products(porto_data_path)
     if "midibrief" in products:
         midi = binding.resolve_wire_code(

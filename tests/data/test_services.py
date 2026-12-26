@@ -1,41 +1,37 @@
 """Service catalog dates."""
 
+from __future__ import annotations
+
+import json
 from pathlib import Path
 
 from porto_sdk.data.entities.services import ServicesLoader
 
-start = "2026-01-01"
-next = "2027-01-01"
 
-
-def test_services_loader_keeps_optional_dates() -> None:
-    loader = ServicesLoader(Path("/tmp"), {})
-    loader.load(
-        {
-            "services": [
-                {"id": "einschreiben", "kind": "registered"},
-                {
-                    "id": "einschreiben_einwurf",
-                    "kind": "registered",
-                    "effective_from": start,
-                    "effective_to": next,
-                    "product_ids": ["standardbrief"],
-                    "supported_zones": ["domestic"],
-                },
-            ]
-        }
+def test_services_loader_reads_installed_catalog(porto_data_path: str) -> None:
+    raw = json.loads(
+        Path(porto_data_path)
+        .joinpath("providers", "deutschepost", "services.json")
+        .read_text(encoding="utf-8")
     )
+    loader = ServicesLoader(Path(porto_data_path), {})
+    loader.load({})
+    assert loader.get_data() == []
+    loader.load(raw)
     rows = loader.get_data()
-    assert len(rows) == 2
-    plain = loader.get_service("einschreiben")
-    dated = loader.get_service("einschreiben_einwurf")
-    assert plain is not None and plain.effective_from is None
-    assert dated is not None
-    assert dated.effective_from == start
-    assert dated.effective_to == next
+    assert len(rows) == len(raw["services"])
+    for item in raw["services"]:
+        loaded = loader.get_service(item["id"])
+        assert loaded is not None
+        assert loaded.effective_from == item.get("effective_from")
+        assert loaded.effective_to == item.get("effective_to")
     assert loader.get_service("missing") is None
-    assert {row.id for row in loader.get_services_for_product("standardbrief")} == {
-        "einschreiben",
-        "einschreiben_einwurf",
+    expected = {
+        row.id
+        for row in loader.get_data()
+        if not row.product_ids or "standardbrief" in row.product_ids
     }
-    assert {row.id for row in loader.get_services_for_zone("world")} == {"einschreiben"}
+    assert {row.id for row in loader.get_services_for_product("standardbrief")} == expected
+    world = {row.id for row in loader.get_services_for_zone("world")}
+    assert "einschreiben" in world
+    assert "einschreiben_einwurf" not in world

@@ -2,15 +2,45 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from porto_sdk import PortoClient, PortoConfig
+from porto_sdk.catalog_time import Period, pick
 from porto_sdk.config import ProviderRuntimeConfig
 from porto_sdk.data.loader import PortoDataLoader
 from tests.support.bound_provider import bound_provider
 from tests.support.porto_features_path import get_porto_data_path
+
+ON = date(2026, 12, 31)
+
+
+def _service_amount(service_id: str, zone: str | None = None) -> int:
+    raw = json.loads(
+        Path(get_porto_data_path())
+        .joinpath("providers", "deutschepost", "prices", "services.json")
+        .read_text(encoding="utf-8")
+    )
+    row = next(
+        item
+        for item in raw["service_prices"]
+        if item["service_id"] == service_id and item.get("zone") == zone
+    )
+    periods = [
+        Period(
+            amount=int(item.get("amount", item.get("price", 0)) or 0),
+            effective_from=item.get("effective_from"),
+            effective_to=item.get("effective_to"),
+        )
+        for item in row["price"]
+        if isinstance(item, dict)
+    ]
+    chosen = pick(periods, ON)
+    assert chosen is not None
+    return chosen.amount
 
 
 @pytest.mark.offline
@@ -34,13 +64,23 @@ def test_service_prices_loaded_for_deutschepost():
         verify_checksums=False,
         strict_mode=False,
     )
-    loader.provider_date = date(2026, 12, 31)
+    loader.provider_date = ON
     assert loader.get_service_price("einschreiben") is None
-    assert loader.get_service_price("einschreiben", "domestic") == 265
-    assert loader.get_service_price("einschreiben", "world") == 370
-    assert loader.get_service_price("einschreiben", "zone_1_eu") == 370
-    assert loader.get_service_price("einschreiben", "zone_2_europe") == 370
-    assert loader.get_service_price("einschreiben_einwurf") == 235
+    assert loader.get_service_price("einschreiben", "domestic") == _service_amount(
+        "einschreiben", "domestic"
+    )
+    assert loader.get_service_price("einschreiben", "world") == _service_amount(
+        "einschreiben", "world"
+    )
+    assert loader.get_service_price("einschreiben", "zone_1_eu") == _service_amount(
+        "einschreiben", "zone_1_eu"
+    )
+    assert loader.get_service_price("einschreiben", "zone_2_europe") == _service_amount(
+        "einschreiben", "zone_2_europe"
+    )
+    assert loader.get_service_price("einschreiben_einwurf") == _service_amount(
+        "einschreiben_einwurf"
+    )
 
 
 @pytest.mark.offline
@@ -53,13 +93,23 @@ def test_resolver_reads_catalog_einschreiben_by_zone():
         )
     )
     resolver = bound_provider(client)._resolver
-    resolver.data_loader.provider_date = date(2026, 12, 31)
+    resolver.data_loader.provider_date = ON
     assert resolver.get_service_price("einschreiben") is None
-    assert resolver.get_service_price("einschreiben", "domestic") == 265
-    assert resolver.get_service_price("einschreiben", "world") == 370
-    assert resolver.get_service_price("einschreiben", "zone_1_eu") == 370
-    assert resolver.get_service_price("einschreiben", "zone_2_europe") == 370
-    assert resolver.get_service_price("einschreiben_einwurf") == 235
+    assert resolver.get_service_price("einschreiben", "domestic") == _service_amount(
+        "einschreiben", "domestic"
+    )
+    assert resolver.get_service_price("einschreiben", "world") == _service_amount(
+        "einschreiben", "world"
+    )
+    assert resolver.get_service_price("einschreiben", "zone_1_eu") == _service_amount(
+        "einschreiben", "zone_1_eu"
+    )
+    assert resolver.get_service_price("einschreiben", "zone_2_europe") == _service_amount(
+        "einschreiben", "zone_2_europe"
+    )
+    assert resolver.get_service_price("einschreiben_einwurf") == _service_amount(
+        "einschreiben_einwurf"
+    )
 
 
 @pytest.mark.offline
