@@ -14,7 +14,7 @@
 
 ### Changed
 
-- Resolve keeps a graph candidate only when a price period contains that date. Quotes are not cached, and one provider loader is reused. `mark()` prices the purchase at now. porto-data `>=0.7.0,<1.0.0`.
+- Resolve keeps a graph candidate only when a price period contains that date. Quotes are not cached, and one provider loader is reused. `mark()` prices the purchase at now. porto-data `>=0.8.0,<1.0.0`. porto-features `>=0.7.0,<1.0.0`.
 
 ## 0.2.0 - 2026-11-04
 

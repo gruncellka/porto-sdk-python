@@ -85,8 +85,9 @@ def test_pick_is_half_open_and_keeps_history():
 
 
 def test_published_sdk_range_refuses_1_0():
-    spec = SpecifierSet(">=0.7.0,<1.0.0")
-    assert "0.7.0" in spec
+    spec = SpecifierSet(">=0.8.0,<1.0.0")
+    assert "0.8.0" in spec
+    assert "0.7.0" not in spec
     assert "1.0.0" not in spec
 
 
@@ -96,5 +97,5 @@ def test_runtime_gate_accepts_published_and_local_1_0():
         SUPPORTED_PORTO_DATA_VERSION_MIN,
     )
 
-    assert SUPPORTED_PORTO_DATA_VERSION_MIN == "0.7.0"
+    assert SUPPORTED_PORTO_DATA_VERSION_MIN == "0.8.0"
     assert SUPPORTED_PORTO_DATA_VERSION_MAX_EXCLUSIVE == "1.0.0"

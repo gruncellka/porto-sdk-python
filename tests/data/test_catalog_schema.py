@@ -33,7 +33,7 @@ def test_rejects_malformed_package_version() -> None:
 
 def test_rejects_older_package_version() -> None:
     with pytest.raises(ConfigurationError) as exc:
-        assert_catalog_schema_supported({"project": {"version": "0.0.1"}})
+        assert_catalog_schema_supported({"project": {"version": "0.7.0"}})
     assert exc.value.code == PortoErrorCode.PORTO_DATA_TOO_OLD
 
 

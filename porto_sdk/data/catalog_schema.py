@@ -7,7 +7,7 @@ from typing import Any
 from ..errors import ConfigurationError, PortoErrorCode
 
 # Mirrors SDK manifest range for gruncellka-porto-data (>=min,<max_exclusive).
-SUPPORTED_PORTO_DATA_VERSION_MIN = "0.7.0"
+SUPPORTED_PORTO_DATA_VERSION_MIN = "0.8.0"
 SUPPORTED_PORTO_DATA_VERSION_MAX_EXCLUSIVE = "1.0.0"
 
 

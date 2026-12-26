@@ -30,12 +30,12 @@ dependencies = [
     "pydantic>=2.0.0",
     "httpx>=0.24.0",
     "jsonschema>=4.0.0",
-    "gruncellka-porto-data>=0.7.0,<1.0.0",
+    "gruncellka-porto-data>=0.8.0,<1.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "gruncellka-porto-features>=0.6.0,<1.0.0",
+    "gruncellka-porto-features>=0.7.0,<1.0.0",
     "bump2version>=1.0.0",
     "pytest>=7.0.0,<9",
     "pytest-cov>=4.0.0",
