@@ -28,12 +28,12 @@ def reference_instant(instant: str, context):
     context["as_of"] = datetime.fromisoformat(instant.replace("Z", "+00:00"))
 
 
-@given(parsers.parse('the process zone is "{zone}"'))
-def process_zone(zone: str, context):
-    os.environ["TZ"] = zone
+@given(parsers.parse('the system timezone is "{timezone}"'))
+def system_timezone(timezone: str, context):
+    os.environ["TZ"] = timezone
     if hasattr(time, "tzset"):
         time.tzset()
-    context["process_zone"] = zone
+    context["system_timezone"] = timezone
 
 
 @then(parsers.parse("the resolved amount is {amount:d}"))
